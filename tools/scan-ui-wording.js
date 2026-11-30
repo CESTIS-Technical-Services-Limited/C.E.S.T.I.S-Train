@@ -84,7 +84,10 @@ const SKIP = [
   // (megadata/broker-appsscript/PASTE-ALL-IN-ONE.gs); their one message is a
   // start-up error for a runtime with no secure random numbers, which no
   // browser lacks — it never reaches a screen.
-  /^megadata\/schemas\.js$/
+  /^megadata\/schemas\.js$/,
+  // Google Search Console's ownership file: read by Google's checker, never
+  // shown to anyone, and its one line must stay exactly as Google issued it.
+  /^google[0-9a-f]+\.html$/
 ];
 
 /* The small, explicit list of technical values that may stay. Prose is never
