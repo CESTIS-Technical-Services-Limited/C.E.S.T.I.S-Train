@@ -4962,20 +4962,58 @@
        history, and the download approval's copy follows. A signature made
        over the old date no longer matches, so the certificate needs signing
        again. ctx: { courseEnd, approvals, by, now }.
-       Returns { from, to } or null when nothing changed. */
+       Returns { from, to } or null when nothing changed.
+
+       This is a date every computer works out for itself from Course
+       Duration, not somebody's edit of the trainee — so the record is NOT
+       re-dated (lastModified stays), and its detail stamps keep their ages.
+       Re-dating it made a computer holding an old copy of the trainee look
+       like the one edited last: a stage moved to Collected and a corrected
+       phone number, saved elsewhere since, were put back at the next sync. */
+    function calendarDay(v) {
+      if (typeof v !== 'string' || !v) return '';
+      // A bare YYYY-MM-DD is that calendar day. Date.parse reads it as
+      // midnight UTC, which is the evening BEFORE in Jamaica.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+      var ms = Date.parse(v);
+      if (isNaN(ms)) return '';
+      var d = new Date(ms), two = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+    }
     function redateToCourseEnd(student, ctx) {
       ctx = ctx || {};
       if (!student || !student.certNo || !ISSUED[student.stage] || isRevoked(student)) return null;
       var end = isoDay(ctx.courseEnd) || isoDay(student.courseEnd);
       if (!end) return null;
+      if (calendarDay(student.certDate) === end) return null;
       var to = completionDate(student, ctx);
-      var cur = Date.parse(student.certDate || ''), tgt = Date.parse(to);
-      var sameDay = !isNaN(cur) && !isNaN(tgt) && new Date(cur).toDateString() === new Date(tgt).toDateString();
-      if (sameDay) return null;
       var from = student.certDate || null, at = nowIso(ctx);
-      pushHistory(student, { event: 'redated', certNo: student.certNo, from: from, to: to, at: at, by: ctx.by || '' });
+      // Which of the record's detail stamps describe it as it stands, so they
+      // can go on describing it once the date has changed (Core.sync.fields).
+      var F = (Core.sync && Core.sync.fields) || null, R = Core.STUDENT_FIELD_RULES || null;
+      var fs = (F && R && student[F.FIELD] && typeof student[F.FIELD] === 'object' && !Array.isArray(student[F.FIELD])) ? student[F.FIELD] : null;
+      var rules = fs ? { skip: R.skip, stamp: R.stamp } : null, dateStamp = null, floor = null;
+      if (fs) {
+        try {
+          var pd = F.parse(fs.certDate), pf = F.parse(fs[F.FLOOR]);
+          if (pd && pd.h === F.valueHash(student.certDate)) dateStamp = pd;
+          if (pf && pf.h === F.restHash(student, rules)) floor = pf;
+        } catch (e) { dateStamp = null; floor = null; }
+      }
+      // The same correction made again (a sync handed the old date back, and
+      // this pass put it right once more) is not a second event.
+      var hist = Array.isArray(student.certHistory) ? student.certHistory : [];
+      var last = hist.length ? hist[hist.length - 1] : null;
+      if (!(last && last.event === 'redated' && last.to === to && (last.from || null) === from)) {
+        pushHistory(student, { event: 'redated', certNo: student.certNo, from: from, to: to, at: at, by: ctx.by || '' });
+      }
       student.certDate = to;
-      student.lastModified = at;
+      if (fs) {
+        try {
+          if (dateStamp) fs.certDate = F.format(dateStamp.t, F.valueHash(to));
+          if (floor) fs[F.FLOOR] = F.format(floor.t, F.restHash(student, rules));
+        } catch (e) {}
+      }
       var a = approvalOf(student, ctx.approvals);
       if (a) a.certDate = to;
       return { from: from, to: to };
@@ -6292,6 +6330,33 @@
       return scan(true) || scan(false);
     }
 
+    /* The training centre a TRAINEE belongs to, from their own record — never
+       from the programme name alone, which names every intake of a programme
+       the Centre has run more than once:
+         1. the centre id stamped on them at enrolment;
+         2. the intake key stamped on them ('01', '02' …);
+         3. the name, as of the day they enrolled, so a trainee of a finished
+            intake is not handed to the one that is open today.
+       The same order as the dashboard's studentCentreRecord. Student Progress
+       asked by name "as of now", so a trainee of the 2025 intake was given
+       the end date of the intake still running — and their certificate that
+       date. */
+    function centreOfTrainee(areas, s) {
+      if (!Array.isArray(areas) || !s) return null;
+      var i;
+      if (s.centreId != null) {
+        for (i = 0; i < areas.length; i++) if (areas[i] && areas[i].id === s.centreId) return areas[i];
+      }
+      if (s.centreKey != null && String(s.centreKey).trim() !== '') {
+        // A key that normalises to nothing matches nothing (never the first
+        // centre that has no key either).
+        var want = centreKeyOf({ centreKey: s.centreKey });
+        if (want) for (i = 0; i < areas.length; i++) if (areas[i] && centreKeyOf(areas[i]) === want) return areas[i];
+      }
+      var when = s.enrolmentDate || s.enrollmentDate || s.enrollDate || s.createdAt || '';
+      return findCentre(areas, s.centreName || s.course, when ? { on: when } : { nowMs: Date.now() }) || null;
+    }
+
     /* Fiscal year (Apr–Mar) that a date belongs to, e.g. '2025/2026'. */
     function fiscalYearOf(dateStr) {
       var dq = Core.deriveQuarter(dateStr);
@@ -6401,6 +6466,7 @@
 
     return {
       findCentre: findCentre,
+      centreOfTrainee: centreOfTrainee,
       centreKeyOf: centreKeyOf,
       centreIdentity: centreIdentity,
       centreLabel: centreLabel,

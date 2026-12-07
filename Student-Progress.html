@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
 <script src="cestis-config.js?v=284ebb2a"></script>
-<script src="cestis-core.js?v=2fa8a3ad"></script>
+<script src="cestis-core.js?v=90ba463c"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>CESTIS - Student Progress</title>
 
@@ -1402,11 +1402,12 @@ function spActorName() {
 }
 // The day this trainee's course ended, from Course Duration (their centre's end
 // date), for the date on their certificate (CESTISCore.certs.completionDate).
+// The centre is the trainee's OWN intake (the id or intake key stamped on them,
+// else the programme as of the day they enrolled — CESTISCore.enrolment
+// .centreOfTrainee), never whichever like-named intake is open today.
 function spCourseEndOf(s) {
   try {
-    var rec = null;
-    if (s.centreId != null) rec = skillAreas.filter(function (a) { return a && a.id === s.centreId; })[0] || null;
-    if (!rec) rec = CESTISCore.enrolment.findCentre(skillAreas, s.centreName || s.course, { nowMs: Date.now() });
+    var rec = CESTISCore.enrolment.centreOfTrainee(skillAreas, s);
     return (rec && rec.endDate) || '';
   } catch (e) { return ''; }
 }
@@ -1416,9 +1417,7 @@ function spCourseEndOf(s) {
 function spMarkStageSetByUser(s) {
   var endKey = null;
   try {
-    var rec = null;
-    if (s.centreId != null) rec = skillAreas.filter(function (a) { return a && a.id === s.centreId; })[0] || null;
-    if (!rec) rec = CESTISCore.enrolment.findCentre(skillAreas, s.course, { nowMs: Date.now() });
+    var rec = CESTISCore.enrolment.centreOfTrainee(skillAreas, s);
     if (rec && CESTISCore.courseDuration.status(rec.startDate, rec.endDate) === 'ended') endKey = rec.endDate || s.courseEnd || 'ended';
   } catch (e) {}
   CESTISCore.courseEnd.markSetByUser(s, endKey);

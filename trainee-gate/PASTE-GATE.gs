@@ -2963,6 +2963,33 @@ var Promise = (typeof Utilities !== 'undefined' && Utilities.computeDigest ? (fu
       return scan(true) || scan(false);
     }
 
+    /* The training centre a TRAINEE belongs to, from their own record — never
+       from the programme name alone, which names every intake of a programme
+       the Centre has run more than once:
+         1. the centre id stamped on them at enrolment;
+         2. the intake key stamped on them ('01', '02' …);
+         3. the name, as of the day they enrolled, so a trainee of a finished
+            intake is not handed to the one that is open today.
+       The same order as the dashboard's studentCentreRecord. Student Progress
+       asked by name "as of now", so a trainee of the 2025 intake was given
+       the end date of the intake still running — and their certificate that
+       date. */
+    function centreOfTrainee(areas, s) {
+      if (!Array.isArray(areas) || !s) return null;
+      var i;
+      if (s.centreId != null) {
+        for (i = 0; i < areas.length; i++) if (areas[i] && areas[i].id === s.centreId) return areas[i];
+      }
+      if (s.centreKey != null && String(s.centreKey).trim() !== '') {
+        // A key that normalises to nothing matches nothing (never the first
+        // centre that has no key either).
+        var want = centreKeyOf({ centreKey: s.centreKey });
+        if (want) for (i = 0; i < areas.length; i++) if (areas[i] && centreKeyOf(areas[i]) === want) return areas[i];
+      }
+      var when = s.enrolmentDate || s.enrollmentDate || s.enrollDate || s.createdAt || '';
+      return findCentre(areas, s.centreName || s.course, when ? { on: when } : { nowMs: Date.now() }) || null;
+    }
+
     /* Fiscal year (Apr–Mar) that a date belongs to, e.g. '2025/2026'. */
     function fiscalYearOf(dateStr) {
       var dq = Core.deriveQuarter(dateStr);
@@ -3072,6 +3099,7 @@ var Promise = (typeof Utilities !== 'undefined' && Utilities.computeDigest ? (fu
 
     return {
       findCentre: findCentre,
+      centreOfTrainee: centreOfTrainee,
       centreKeyOf: centreKeyOf,
       centreIdentity: centreIdentity,
       centreLabel: centreLabel,

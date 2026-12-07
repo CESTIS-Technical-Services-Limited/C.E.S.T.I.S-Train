@@ -854,7 +854,21 @@ function compareMaps(B, A, label, opts) {
         // and the staff room its three administrators.)
         const derivedRoom = r => r && (r.type === 'class' || r.type === 'admin');   // the staff room follows the staff roles the same way
         const derived = d.field === 'members' && /chatRooms$/.test(k) && (derivedRoom(o) || derivedRoom(n));
-        if (PROTECTED.indexOf(d.field) !== -1 && !grew && !newest && !derived) rep.changed.push(entry);
+        // A certificate's date FOLLOWS its course end date (Course Duration):
+        // every dashboard brings an issued certificate to it as it loads
+        // (CESTISCore.certs.redateToCourseEnd). That is the Centre's rule, not
+        // a lost date — and only when the record itself says so: the old date
+        // is kept in the certificate's history beside the new one.
+        // The download approval's copy of the date follows its certificate,
+        // so there the trainee's own record is asked.
+        const saysRedated = rec => !!rec && Array.isArray(rec.certHistory) &&
+          rec.certHistory.some(h => h && h.event === 'redated' && h.to === d.to && (h.from || null) === (d.from || null));
+        const traineeOf = id => Object.keys(A).filter(key => /students$/.test(key))
+          .map(key => A[key] && A[key][String(id)]).filter(Boolean)[0];
+        const redated = d.field === 'certDate' && (
+          (/students$/.test(k) && saysRedated(n)) ||
+          (/certDownloadApprovals$/.test(k) && n.studentId != null && saysRedated(traineeOf(n.studentId))));
+        if (PROTECTED.indexOf(d.field) !== -1 && !grew && !newest && !derived && !redated) rep.changed.push(entry);
         else rep.recomputed.push(entry);
       });
     });
