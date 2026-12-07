@@ -55,7 +55,7 @@ const SUITES = [
   'Offline System/tests/offline-server-hardening.test.js', 'Offline System/tests/offline-signalling.test.js', 'Offline System/tests/offline-store.test.js',
   'tests/published-default-login.test.js', 'tests/registration-review-queue.test.js', 'tests/record-page-session-gate.test.js', 'tests/account-identity-linking.test.js',
   'tests/account-state-sync.test.js', 'tests/backup-export-import.test.js', 'tests/otp-no-demo-fallback.test.js', 'tests/online-exams.test.js',
-  'tests/cert-issuance.test.js', 'tests/cert-portal-fixes.test.js', 'tests/cert-signing.test.js', 'tests/vc-room.test.js',
+  'tests/cert-issuance.test.js', 'tests/cert-date-keeps-newer-edits.test.js', 'tests/cert-portal-fixes.test.js', 'tests/cert-signing.test.js', 'tests/vc-room.test.js',
   'tests/vc-page.test.js', 'tests/coursework-marks.test.js', 'tests/comms-bell-announcements.test.js', 'tests/chat-safety.test.js',
   'tests/sync-durability.test.js', 'tests/ui-accessibility.test.js', 'tests/service-worker.test.js', 'tests/review-data-loss.test.js',
   'tests/megadata-bat-lint.test.js', 'tests/review-security.test.js', 'tests/exam-grading-panel.test.js', 'tests/lan-push-adopt.test.js',
