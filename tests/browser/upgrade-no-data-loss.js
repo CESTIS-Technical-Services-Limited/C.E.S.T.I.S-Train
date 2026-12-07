@@ -854,7 +854,14 @@ function compareMaps(B, A, label, opts) {
         // and the staff room its three administrators.)
         const derivedRoom = r => r && (r.type === 'class' || r.type === 'admin');   // the staff room follows the staff roles the same way
         const derived = d.field === 'members' && /chatRooms$/.test(k) && (derivedRoom(o) || derivedRoom(n));
-        if (PROTECTED.indexOf(d.field) !== -1 && !grew && !newest && !derived) rep.changed.push(entry);
+        // A certificate's date FOLLOWS its course end date (Course Duration):
+        // every dashboard brings an issued certificate to it as it loads
+        // (CESTISCore.certs.redateToCourseEnd). That is the Centre's rule, not
+        // a lost date — and only when the record itself says so: the old date
+        // is kept in the certificate's history beside the new one.
+        const redated = d.field === 'certDate' && /students$/.test(k) && Array.isArray(n.certHistory) &&
+          n.certHistory.some(h => h && h.event === 'redated' && h.to === d.to && (h.from || null) === (d.from || null));
+        if (PROTECTED.indexOf(d.field) !== -1 && !grew && !newest && !derived && !redated) rep.changed.push(entry);
         else rep.recomputed.push(entry);
       });
     });
