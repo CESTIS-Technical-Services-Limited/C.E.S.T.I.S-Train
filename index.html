@@ -5600,6 +5600,85 @@ details.tidy-more > summary { cursor:pointer; font-weight:600; color:var(--text-
 @container lmschat (max-width:400px) {
   .lms-chat-main-header-left .lms-chat-avatar { display:none !important; }
 }
+/* ── LMS Chat on a small screen: the rest (2026-12) ──────────────────────────
+   Message buttons (edit, delete) opened 58px outside the bubble — off the edge
+   of a phone for any wide message; they now sit on the bubble's top corner.
+   The emoji picker was 320px from the emoji button's left edge and ran off a
+   narrow screen (it is placed in lmsChatToggleEmojiPicker). The Members list
+   was one tall card per row; Manage Members squeezed name, role and programme
+   on one line and broke names in two. Text boxes are 16px so an iPhone does
+   not zoom the page when one is tapped, and pop-ups use the visible height. */
+/* ── LMS Chat calls (2026-12) ────────────────────────────────────────────────
+   A video call stacked one 16:9 tile per row. With four people on a phone the
+   tiles ran past both ends of the screen, the screen did not scroll, and Mute
+   and Hang Up were below the bottom edge — the call could not be ended. The
+   tiles now share the space the names and buttons leave: the grid shrinks and
+   scrolls inside itself, three or more people go two to a row on a phone, and
+   the buttons always stay on the screen. */
+.lms-call-overlay { padding:16px 12px max(16px, env(safe-area-inset-bottom)); box-sizing:border-box; height:100vh; height:100dvh; }
+.lms-call-overlay > * { flex-shrink:0; max-width:100%; }
+.lms-call-overlay .call-name, .lms-call-overlay .call-status { text-align:center; overflow-wrap:anywhere; }
+.lms-call-overlay .call-controls { flex-wrap:wrap; justify-content:center; }
+.lms-call-overlay > .lms-video-call-grid {
+  flex:0 1 auto; min-height:0; max-height:none; overflow-y:auto; align-content:start;
+  width:100%; max-width:1200px; scrollbar-width:thin;
+}
+.lms-video-call-grid video { display:block; object-fit:cover; }
+.lms-video-call-grid .video-tile .tile-name { max-width:calc(100% - 16px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; }
+@media(max-width:600px) {
+  .lms-call-overlay { gap:12px; }
+  .lms-call-overlay .call-name { font-size:17px; margin-top:0 !important; }
+  .lms-call-overlay .call-controls { margin-top:4px; gap:14px; }
+  .lms-call-overlay .call-avatar { width:96px; height:96px; font-size:40px; }
+  .lms-video-call-grid { grid-template-columns:minmax(0, 1fr); gap:8px; }
+  .lms-video-call-grid:has(.video-tile:nth-child(3)) { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .lms-video-call-grid:has(.video-tile:nth-child(3)) video { aspect-ratio:4/3; }
+  .lms-incoming-call { top:12px; right:12px; left:12px; width:auto; max-width:none; padding:16px; }
+  .lms-incoming-call .ic-info { min-width:0; }
+  .lms-incoming-call .ic-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lms-incoming-call .ic-actions button { min-height:44px; }
+}
+/* A phone on its side: little height, so the tiles go in a row and the text shrinks. */
+@media(max-height:500px) {
+  .lms-call-overlay { gap:6px; padding-top:8px; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
+  .lms-call-overlay .call-name { font-size:15px; margin-top:0 !important; }
+  .lms-call-overlay .call-controls { margin-top:0; }
+  .lms-call-overlay .call-btn { width:48px; height:48px; font-size:20px; }
+  .lms-call-overlay .call-avatar { width:64px; height:64px; font-size:28px; }
+  .lms-video-call-grid, .lms-video-call-grid:has(.video-tile:nth-child(3)) { grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+}
+/* A touch screen has no hover: a tap on a message shows its buttons (see the click handler by lmsChatFitInput). */
+.lms-chat-msg.show-actions .msg-actions { display:flex; }
+@container lmschat (max-width:560px) {
+  .lms-chat-msg.sent .msg-actions { left:auto; right:6px; top:-14px; }
+  .lms-chat-msg.received .msg-actions { right:auto; left:6px; top:-14px; }
+  .lms-chat-msg .msg-actions button { width:32px; height:32px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,0.35); }
+  .lms-chat-messages { padding:14px 12px; }
+  .lms-chat-msg { max-width:88%; }
+}
+@media(max-width:768px) {
+  .lms-chat-search input, .lms-manage-modal input[type="text"], .lms-emoji-picker-search input,
+  #lmsChatPollModal input[type="text"], #lmsChatProfileModal input, #lmsChatProfileModal textarea, #lmsChatProfileModal select { font-size:16px; }
+  .lms-manage-modal .manage-modal-content { width:100%; max-width:calc(100vw - 20px); max-height:calc(100dvh - 32px); padding:18px 16px; }
+  .lms-manage-user-item { flex-wrap:wrap; gap:4px 8px; padding:8px 0; }
+  .lms-manage-user-item label { flex:1 1 60%; min-width:0; min-height:36px; }
+  .lms-manage-user-item label span { min-width:0; overflow-wrap:anywhere; }
+  .lms-manage-user-item input[type="checkbox"] { width:22px; height:22px; flex-shrink:0; }
+  .lms-emoji-picker { max-width:calc(100vw - 16px); }
+}
+@media(max-width:480px) {
+  .lms-chat-input-area .emoji-btn { width:44px; height:44px; min-width:44px; }
+  .lms-chat-main-header { padding:8px 8px; gap:4px; }
+  .lms-chat-main-header-left { gap:6px; }
+  .lms-chat-header-actions { gap:2px; }
+  .lms-chat-header-info h4 { font-size:14px; }
+  .lms-members-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; }
+  .lms-member-card { padding:14px 8px; }
+  .lms-member-card .mc-avatar { width:48px; height:48px; font-size:18px; margin-bottom:8px; }
+  .lms-member-card .mc-role { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:2px; }
+  .lms-chat-poll { padding:10px; }
+  .lms-chat-poll-footer { flex-wrap:wrap; gap:2px 10px; }
+}
 </style>
 <script src="vendor/peerjs-1.5.4.min.js"></script>
 <script>window.Peer||(document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js">\x3C/script>'))</script>
@@ -48947,6 +49026,15 @@ function lmsChatFitInput(el) {
   el.style.height = el.value ? Math.min(need, max) + 'px' : '';
   el.classList.toggle('is-full', need > max);
 }
+// Edit and Delete appeared on hover only, which a phone or tablet does not
+// have. A tap on a message shows its buttons; a tap elsewhere puts them away.
+document.addEventListener('click', function(e) {
+  var t = e.target, msg = t && t.closest ? t.closest('.lms-chat-msg') : null;
+  var keep = msg && !t.closest('a, button, input, .lms-chat-poll-option, .msg-file, .msg-img, .msg-sender') ? msg : null;
+  var open = document.querySelectorAll('.lms-chat-msg.show-actions');
+  for(var i = 0; i < open.length; i++) if(open[i] !== keep) open[i].classList.remove('show-actions');
+  if(keep) keep.classList.toggle('show-actions');
+});
 document.addEventListener('input', function(e) {
   var el = e.target;
   if(el && el.classList && el.classList.contains('msg-input') && el.closest && el.closest('.lms-chat-input-area')) lmsChatFitInput(el);
@@ -51729,6 +51817,18 @@ function lmsChatToggleEmojiPicker(prefix) {
   existing.style.position = 'fixed';
   existing.style.bottom = (window.innerHeight - rect.top + 8) + 'px';
   existing.style.left = Math.max(8, rect.left) + 'px';
+  existing.style.width = ''; existing.style.maxHeight = '';
+  // A narrow screen: the picker spans it, above the whole message area (the
+  // box sits over the buttons there), and never taller than the room left.
+  if(window.innerWidth <= 768) {
+    var area = btn.closest ? btn.closest('.lms-chat-input-area') : null;
+    var top = area ? area.getBoundingClientRect().top : rect.top;
+    var w = Math.min(360, window.innerWidth - 16);
+    existing.style.width = w + 'px';
+    existing.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8)) + 'px';
+    existing.style.bottom = (window.innerHeight - top + 6) + 'px';
+    existing.style.maxHeight = Math.max(180, Math.min(360, top - 16)) + 'px';
+  }
 
   lmsEmojiRenderPicker(existing, Object.keys(lmsEmojiCategories)[0]);
   existing.classList.add('open');

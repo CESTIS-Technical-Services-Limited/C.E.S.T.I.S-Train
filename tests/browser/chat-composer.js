@@ -59,6 +59,32 @@ function ok(c, m) { if (c) passed++; else { failed++; console.log('  ✗ FAIL: '
     await page.evaluate(() => lmsChatOpenRoom('chat-admin', 'admin')); await page.waitForTimeout(300);
     const back = await m();
     ok(!back.disabled && back.btns >= 4, 'and an open chat has its buttons back — got: ' + JSON.stringify(back));
+    if (phone) {
+      console.log('The rest of the chat on a phone');
+      const inView = sel => page.evaluate(sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), ok: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 }; }, sel);
+      // A wide message of one's own: a tap shows Edit and Delete, on the screen.
+      await page.evaluate(() => { const me = lmsChatGetCurrentUser(); lmsChatMessages['chat-admin'] = [{ id: 'W1', type: 'text', senderId: me.id, senderName: me.name, text: 'Please bring the workshop record book and your safety goggles on Monday morning — the practical starts at nine sharp.', timestamp: new Date().toISOString() }]; lmsChatRenderMessages('admin'); });
+      await page.tap('.lms-chat-msg.sent .msg-text'); await page.waitForTimeout(200);
+      const act = await page.evaluate(() => [...document.querySelectorAll('.lms-chat-msg.sent .msg-actions button')].map(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth; }));
+      ok(act.length > 0 && act.every(Boolean), 'a tap on a message shows its buttons, on the screen — got: ' + JSON.stringify(act));
+      await page.tap('.lms-chat-main-header h4'); await page.waitForTimeout(150);
+      ok(await page.evaluate(() => !document.querySelector('.lms-chat-msg.show-actions')), 'and a tap elsewhere puts them away');
+      const head = await page.evaluate(() => { const h = document.querySelector('#adminChatHeaderName'); return { text: h.textContent, cut: h.scrollWidth > h.clientWidth + 1 }; });
+      ok(!head.cut, 'the room name "' + head.text + '" is shown whole in the header');
+      await page.evaluate(() => lmsChatToggleEmojiPicker('admin')); await page.waitForTimeout(300);
+      const pick = await inView('#lmsEmojiPicker'), areaTop = await page.evaluate(() => Math.round(document.querySelector('#adminChatActive .lms-chat-input-area').getBoundingClientRect().top));
+      ok(pick && pick.ok && pick.b <= areaTop, 'the emoji picker is on the screen, above the message area — got: ' + JSON.stringify(pick) + ' / ' + areaTop);
+      await page.evaluate(() => lmsChatToggleEmojiPicker('admin'));
+      await page.evaluate(() => lmsChatOpenMembersDirectory()); await page.waitForTimeout(400);
+      const cols = await page.evaluate(() => { const c = [...document.querySelectorAll('.lms-members-grid')][0]; const k = c ? [...c.children].slice(0, 2).map(x => Math.round(x.getBoundingClientRect().top)) : []; return k.length === 2 && k[0] === k[1]; });
+      ok(cols, 'Members shows two people a row');
+      await page.evaluate(() => lmsChatCloseMembersDirectory());
+      await page.evaluate(() => lmsChatManageMembers()); await page.waitForTimeout(400);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('.lms-manage-user-item')].map(r => { const n = r.querySelector('label span'); return n.getBoundingClientRect().height < 30 && r.getBoundingClientRect().right <= innerWidth; }));
+      ok(rows.length > 3 && rows.every(Boolean), 'Manage Members keeps each name on one line, inside the screen (' + rows.length + ' rows)');
+      await page.evaluate(() => lmsChatCloseManageModal());
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'nothing scrolls sideways');
+    }
     await ctx.close();
   }
   ok(errors.length === 0, 'no page errors — got: ' + errors.join(' | '));
