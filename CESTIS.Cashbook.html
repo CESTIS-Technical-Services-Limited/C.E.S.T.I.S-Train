@@ -5104,9 +5104,18 @@ function syncSalaryToPayslip(txn) {
         if (!Array.isArray(pd.employees)) pd.employees = [];
         if (!Array.isArray(pd.payrollRuns)) pd.payrollRuns = [];
 
-        const empName = txn.details.trim();
+        // The payee as written on the cheque line. "Steve Barrett (Programme
+        // Coordinator/Centre Manager)" is the member of staff "Steve Barrett":
+        // a note in brackets after a name on the staff list is not a second
+        // person, and Payroll showed him twice when it was treated as one.
+        let empName = txn.details.trim();
         const now = new Date().toISOString();
-        const emp = pd.employees.find(function(e) { return (e.name || '').trim().toLowerCase() === empName.toLowerCase(); }) || null;
+        const byName = function(n) { n = String(n || '').trim().toLowerCase(); return pd.employees.find(function(e) { return (e.name || '').trim().toLowerCase() === n; }) || null; };
+        let emp = byName(empName);
+        if (!emp) {
+            const bare = empName.replace(/\s*\([^()]*\)\s*$/, '').trim();
+            if (bare && bare !== empName && byName(bare)) { emp = byName(bare); empName = emp.name.trim(); }
+        }
 
         // The month's run — the computed one when there is one.
         const ym = cbMonthOf(txn.date);
