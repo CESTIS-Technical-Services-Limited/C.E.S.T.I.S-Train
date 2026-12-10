@@ -1661,7 +1661,30 @@ function _psFold(local,inc,skip){
   }
   return changed;
 }
+/* The built-in payroll history fills months nobody has worked out. A result
+   still exactly as the page shipped it is "built in"; a result with deductions
+   that did not come from the history is "worked out". Wherever the two meet —
+   this computer, the cloud copy, another computer's backup, in either order —
+   the worked-out payroll stands, whatever the dates on the records say. */
 function _mergeDataIntoLocal(incoming){
+  function _psBuiltIn(r){
+    return !!(r&&r.seed&&typeof PAYROLL_HISTORY!=='undefined'&&r.seed===PAYROLL_HISTORY.id&&_psStampOf(r)===Date.parse(PAYROLL_HISTORY.stamp));
+  }
+  function _psWorked(r){return !!(r&&!r.seed&&Number(r.totalEmpDeductions)>0);}
+  function _psYieldBuiltIn(){
+    var worked={},changed=false;
+    (DATA.payrollRuns||[]).forEach(function(run){
+      if(run&&(run.results||[]).some(_psWorked))worked[String(run.date||'').slice(0,7)]=1;
+    });
+    DATA.payrollRuns=(DATA.payrollRuns||[]).filter(function(run){
+      if(!run||!worked[String(run.date||'').slice(0,7)]||!Array.isArray(run.results))return true;
+      var n=run.results.length;
+      run.results=run.results.filter(function(r){return !_psBuiltIn(r);});
+      if(run.results.length!==n)changed=true;
+      return !(run.seed&&run.results.length===0);
+    });
+    return changed;
+  }
   var summary={addedEmployees:0,updatedEmployees:0,addedRuns:0,updatedRuns:0,removed:0};
   if(!incoming||typeof incoming!=='object')return summary;
   if(!Array.isArray(DATA.employees))DATA.employees=[];
@@ -1735,6 +1758,12 @@ function _mergeDataIntoLocal(incoming){
             var r2=Object.assign({},ires);
             existingRun.results.push(r2);byEmp[rkey]=r2;
             runChanged=true;
+          }else if(_psBuiltIn(ires)&&_psWorked(localRes)){
+            // built-in history does not replace a worked-out payroll
+          }else if(_psBuiltIn(localRes)&&_psWorked(ires)){
+            Object.keys(localRes).forEach(function(k){delete localRes[k];});
+            Object.assign(localRes,ires);
+            runChanged=true;
           }else if(_psFold(localRes,ires)){
             runChanged=true;
           }
@@ -1751,6 +1780,8 @@ function _mergeDataIntoLocal(incoming){
     if(!DATA.settings||typeof DATA.settings!=='object')DATA.settings=Object.assign({},incoming.settings);
     else _psFold(DATA.settings,incoming.settings);
   }
+
+  if(_psYieldBuiltIn())summary.updatedRuns++;
 
   // What the merge produced is the new baseline: nothing in it was edited here.
   _psStamp(true);
@@ -2746,6 +2777,9 @@ function editPayrollEntryGross(runIdx,entryIdx,newGross){
   const netPay=Math.round((gross-totalEmpDeductions)*100)/100;
   // Update the entry
   Object.assign(run.results[entryIdx],{gross,nisEmp,nisEr,edTaxEmp,edTaxEr,nhtEmp,nhtEr,heartEr,incomeTax,totalEmpDeductions,totalErContributions,netPay});
+  // Deductions have now been worked out, so this is no longer a payment made
+  // without any: its gross and deductions count in the dashboard's totals.
+  delete run.results[entryIdx].offPayroll;
   markDataDirty();saveStore();
   // Re-render the same month
   const d=parseLocalDate(run.date);
@@ -3943,6 +3977,9 @@ function applyBuiltInPayrollHistory(){
     });
     incoming.payrollRuns=incoming.payrollRuns.filter(function(ir){return !worked[String(ir.date).slice(0,7)];});
     _psReplaceMonths(incoming,at);
+    // Marked as built in, so a payroll worked out elsewhere (the cloud copy,
+    // loaded after this) is never overridden by it: see _psYieldBuiltIn.
+    incoming.payrollRuns.forEach(function(ir){ir.seed=H.id;(ir.results||[]).forEach(function(r){r.seed=H.id;});});
     _mergeDataIntoLocal(incoming);
     DATA.seedsApplied.push(H.id);
     markDataDirty();saveStore();
@@ -5784,8 +5821,29 @@ function pyAdoptDashboardAdmin(){
       role:'Administrator',isAdmin:true,lmsAccount:true,
       twoFactorEnabled:false,twoFactorSecret:null,backupCodes:[]
     });
+    // This sign-in is borrowed from the dashboard and lasts only as long as
+    // that Administrator stays signed in there: see pyDropStaleAdoption.
+    if(sessionStorage.getItem('isLoggedIn')==='true')sessionStorage.setItem(PY_ADOPTED_KEY,String(currentUser&&currentUser.username||''));
   });
 }
+var PY_ADOPTED_KEY='payrollAdoptedFrom';
+/* A sign-in taken from the dashboard ends with the dashboard's. Without this,
+   the copy kept in this tab outlived a dashboard sign-out, and the next person
+   at the computer (signed out, or signed in as someone else) reopened Payroll
+   as the Administrator. Returns true when it ended such a sign-in. */
+function pyDropStaleAdoption(){
+  var who=sessionStorage.getItem(PY_ADOPTED_KEY);
+  if(!who)return false;
+  var v=null;
+  try{var SA=window.CESTISCore&&CESTISCore.sessionAccess;v=SA&&SA.forPage?SA.forPage({allowed:['admin']}):null;}catch(e){v=null;}
+  var a=v&&v.ok&&v.account,name=a?String(a.username||a.email||'administrator'):'';
+  if(name&&name.toLowerCase()===who.toLowerCase())return false;
+  ['isLoggedIn','loggedInUser','cestisAttendanceCurrentUser',PY_ADOPTED_KEY].forEach(function(k){sessionStorage.removeItem(k);});
+  return true;
+}
+window.addEventListener('focus',function(){
+  try{if(sessionStorage.getItem(PY_ADOPTED_KEY)&&pyDropStaleAdoption()&&typeof handleLogout==='function')handleLogout();}catch(e){}
+});
 
 function checkAuth(){
   var isLoggedIn=sessionStorage.getItem('isLoggedIn')==='true';
@@ -6043,6 +6101,7 @@ function updateLoginCloudBanner(type,message){
 }
 
 function handleLogout(){
+  sessionStorage.removeItem(PY_ADOPTED_KEY);
   sessionStorage.removeItem('isLoggedIn');
   sessionStorage.removeItem('loggedInUser');
   sessionStorage.removeItem('firstTimeSyncDismissed');
@@ -7238,6 +7297,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(needsSave)saveUsers(users);
 
     applyBuiltInPayrollHistory();
+    pyDropStaleAdoption();
 
     // Check for existing session (CESTIS-MAIN-DASHBOARD uses sessionStorage)
     if(checkSession()){

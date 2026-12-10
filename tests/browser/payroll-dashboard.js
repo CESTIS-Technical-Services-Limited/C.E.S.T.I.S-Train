@@ -194,6 +194,32 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     });
     const r3 = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date + ':' + x.results.length).sort().join(), july: DATA.payrollRuns.find(x => x.date === '2026-07-25').results[0].netPay }));
     ok(r3.runs === '2026-04-30:10,2026-05-31:10,2026-06-30:10,2026-07-25:1,2026-10-31:11' && r3.july === 450, 'a worked-out payroll already here is left alone; bare cheque totals give way — got: ' + JSON.stringify(r3));
+    // The cloud copy arrives after the built-in history. A July payroll worked out there (and
+    // saved before the history's own date) must stand, on whichever side it sits.
+    const r4 = await page.evaluate(() => {
+      const worked = () => ({ payrollRuns: [{ date: '2026-07-31', updatedAt: '2026-12-09T10:00:00.000Z', results: [{ empName: 'Steve Barrett', empType: 'FT', gross: 250000, netPay: 215000, nisEmp: 5000, nhtEmp: 5000, edTaxEmp: 5000, incomeTax: 20000,
+        totalEmpDeductions: 35000, totalErContributions: 20000, updatedAt: '2026-12-09T10:00:00.000Z' }] }] });
+      const july = () => { const run = DATA.payrollRuns.find(x => x.date === '2026-07-31'); return run ? run.results.map(x => x.empName + ':' + x.gross).join() : 'none'; };
+      const out = {};
+      DATA = defaultData(); applyBuiltInPayrollHistory();
+      out.before = DATA.payrollRuns.find(x => x.date === '2026-07-31').results.length;
+      _mergeDataIntoLocal(worked()); out.cloudAfter = july();
+      out.others = DATA.payrollRuns.map(x => x.date + ':' + x.results.length).sort().join();
+      const built = JSON.parse(JSON.stringify({ employees: DATA.employees, payrollRuns: (() => { const d = DATA; DATA = defaultData(); applyBuiltInPayrollHistory(); const b = DATA.payrollRuns; DATA = d; return b; })() }));
+      _mergeDataIntoLocal(built); out.builtInAfter = july();                  // another computer's built-in copy comes back
+      return out;
+    });
+    ok(r4.before === 4 && r4.cloudAfter === 'Steve Barrett:250000' && r4.builtInAfter === 'Steve Barrett:250000' && r4.others === '2026-04-30:10,2026-05-31:10,2026-06-30:10,2026-07-31:1,2026-10-31:11',
+      'a payroll worked out on another computer is not overridden by the built-in history, in either order — got: ' + JSON.stringify(r4));
+    // An entry paid without deductions, once its deductions are worked out, counts as payroll.
+    const r5 = await page.evaluate(() => {
+      DATA = defaultData(); applyBuiltInPayrollHistory();
+      const before = dashFigures(2026).total, i = DATA.payrollRuns.findIndex(x => x.date === '2026-10-31'), j = DATA.payrollRuns[i].results.findIndex(x => x.offPayroll && x.empName === 'Steve Barrett');
+      editPayrollEntryGross(i, j, 200000);
+      const after = dashFigures(2026).total, e = DATA.payrollRuns[i].results[j];
+      return { flag: !!e.offPayroll, ded: e.totalEmpDeductions, gross: after.gross - before.gross, other: before.other - after.other };
+    });
+    ok(!r5.flag && r5.ded > 0 && Math.abs(r5.gross - 200000) < 0.005 && Math.abs(r5.other - 100000) < 0.005, 'editing a payment made without deductions puts its gross and deductions in the totals — got: ' + JSON.stringify(r5));
     ok(errs.length === 0, 'no page errors — got: ' + errs.join(' | '));
     await ctx.close();
   }
@@ -203,7 +229,7 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     const ctx = await browser.newContext({ timezoneId: 'America/Jamaica', viewport: { width: 1366, height: 768 } });
     await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
     await ctx.addInitScript(role => {
-      if (!role) return;
+      if (!role || localStorage.getItem('pd_signedOut')) return;
       const now = Date.now();
       let users = [];
       try { users = JSON.parse(localStorage.getItem('voctrain_users') || '[]'); } catch (e) { users = []; }
@@ -230,6 +256,13 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     v = await cb.evaluate(() => ({ login: !document.getElementById('loginOverlay').classList.contains('hidden'), app: !document.getElementById('appContainer').classList.contains('app-hidden') }));
     if (role === 'admin') ok(!v.login && v.app, 'the Cashbook opens for ' + who + ' — got: ' + JSON.stringify(v));
     else ok(v.login && !v.app, 'the Cashbook still asks ' + who + ' to sign in — got: ' + JSON.stringify(v));
+    if (role === 'admin') {
+      // The dashboard signs out. Payroll's borrowed sign-in must end with it, in this same tab.
+      await pay.evaluate(() => { localStorage.setItem('pd_signedOut', '1'); ['voctrain_sessionRole', 'voctrain_sessionUserId', 'voctrain_sessionExpiry', 'voctrain_sessionSeenAt'].forEach(k => { localStorage.removeItem(k); try { CESTISStore.removeItem(k); } catch (e) {} }); });
+      await pay.waitForTimeout(500); await pay.reload(); await pay.waitForTimeout(2500);
+      v = await pay.evaluate(() => ({ login: getComputedStyle(document.getElementById('loginPage')).display !== 'none', app: getComputedStyle(document.getElementById('dashboardContainer')).display !== 'none', kept: sessionStorage.getItem('isLoggedIn') }));
+      ok(v.login && !v.app && v.kept !== 'true', 'once the dashboard is signed out, Payroll asks for a sign-in again in the same tab — got: ' + JSON.stringify(v));
+    }
     ok(errs.length === 0, 'no page errors (' + who + ') — got: ' + errs.join(' | '));
     await ctx.close();
   }
