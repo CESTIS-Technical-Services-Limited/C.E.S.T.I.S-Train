@@ -66,6 +66,10 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     const ctx = await browser.newContext({ timezoneId: 'America/Jamaica', viewport: { width: 1440, height: 950 }, deviceScaleFactor: SHOTS ? 2 : 1, acceptDownloads: true });
     await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
     await ctx.addInitScript(t => { try { localStorage.setItem('cestisTheme', t); } catch (e) {} }, theme);
+    await ctx.route('**/Staff.Payslip.html', async r => {   // these checks are on made-up staff alone
+      const res = await r.fetch();
+      r.fulfill({ response: res, body: (await res.text()).replace('    applyBuiltInPayrollHistory();\n', '') });
+    });
     const page = await ctx.newPage();
     const errors = [], asked = [];
     page.on('pageerror', e => errors.push(String(e)));
@@ -132,6 +136,40 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scrolling on a phone');
     if (SHOTS && theme === 'dark') await page.screenshot({ path: path.join(SHOTS, 'phone.png'), fullPage: true });
     ok(errors.length === 0, 'no page errors — got: ' + errors.join(' | '));
+    await ctx.close();
+  }
+
+  console.log('The salaries paid April to November 2026 are in the page');
+  {
+    const src = fs.readFileSync(path.join(ROOT, 'Staff.Payslip.html'), 'utf8');
+    const blob = /const PAYROLL_HISTORY=(\{.*\});\n/.exec(src)[1], H = JSON.parse(blob);
+    ok(!/"(trn|nis)":"[^"]/.test(blob) && !/"(mobile|dob|startDate)"/.test(blob) && !/\d{3}-\d{3}-\d{3,4}/.test(blob), 'with no TRN, NIS, date of birth or telephone number (the page is public)');
+    const net = H.payrollRuns.reduce((s, r) => s + r.results.reduce((a, x) => a + x.netPay, 0), 0);
+    ok(Math.abs(net - 4755195.21) < 0.005 && H.employees.length === 11 && H.payrollRuns.length === 5, 'eleven staff, five months, net pay J$4,755,195.21 as the Budget vs Actual report has it — got ' + net.toFixed(2));
+    ok(H.payrollRuns.every(r => r.results.every(x => Math.abs(x.gross - x.totalEmpDeductions - x.netPay) < 0.005 && Math.abs(x.nisEmp + x.nhtEmp + x.edTaxEmp + x.incomeTax - x.totalEmpDeductions) < 0.005)), 'every entry adds up: gross less its deductions is its net pay');
+    const ctx = await browser.newContext({ timezoneId: 'America/Jamaica', viewport: { width: 1366, height: 768 } });
+    await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
+    const page = await ctx.newPage(); const errs = [];
+    page.on('pageerror', e => errs.push(String(e))); page.on('dialog', d => d.accept());
+    await page.goto(base + '/Staff.Payslip.html'); await page.waitForTimeout(2500);
+    let r = await page.evaluate(() => ({ emps: DATA.employees.length, runs: DATA.payrollRuns.length, net: dashFigures(2026).total.netPay, applied: DATA.seedsApplied }));
+    ok(r.emps === 11 && r.runs === 5 && Math.abs(r.net - 4755195.21) < 0.005 && r.applied.join() === 'fy2026-apr-nov', 'a computer with no payroll records opens with them — got: ' + JSON.stringify(r));
+    // Entered since: a month deleted, an entry corrected, a TRN typed. A reload changes none of it.
+    await page.evaluate(() => {
+      const i = DATA.payrollRuns.findIndex(x => x.date === '2026-07-31'); _psRecordDeleted(_psKeyRun(DATA.payrollRuns[i])); DATA.payrollRuns.splice(i, 1);
+      DATA.payrollRuns.find(x => x.date === '2026-10-31').results[0].netPay = 123;
+      DATA.employees[0].trn = '111-222-333';
+      markDataDirty(); saveStore();
+    });
+    await page.waitForTimeout(500); await page.reload(); await page.waitForTimeout(2500);
+    r = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date).sort().join(), net: DATA.payrollRuns.find(x => x.date === '2026-10-31').results[0].netPay, trn: DATA.employees[0].trn }));
+    ok(r.runs === '2026-04-30,2026-05-31,2026-06-30,2026-10-31' && r.net === 123 && r.trn === '111-222-333', 'what is deleted, corrected or added afterwards stays so on the next visit — got: ' + JSON.stringify(r));
+    // Even where the "already applied" note is lost (records brought from another computer).
+    await page.evaluate(() => { delete DATA.seedsApplied; markDataDirty(); saveStore(); });
+    await page.waitForTimeout(500); await page.reload(); await page.waitForTimeout(2500);
+    const r2 = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date).sort().join(), net: DATA.payrollRuns.find(x => x.date === '2026-10-31').results[0].netPay, trn: DATA.employees[0].trn }));
+    ok(JSON.stringify(r2) === JSON.stringify(r), 'and applying it a second time changes nothing — got: ' + JSON.stringify(r2));
+    ok(errs.length === 0, 'no page errors — got: ' + errs.join(' | '));
     await ctx.close();
   }
 
