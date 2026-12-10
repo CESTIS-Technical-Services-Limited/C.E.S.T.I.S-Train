@@ -87,6 +87,41 @@ function ok(c, m) { if (c) passed++; else { failed++; console.log('  ✗ FAIL: '
     }
     await ctx.close();
   }
+  console.log('Signed in as a trainee, on a phone');
+  {
+    const ctx = await K.computer({ drive: null, phone: true });
+    const page = await K.adminSignedIn(ctx, {});
+    // The administrator opens the chat once (the class rooms are made), leaves a long thread, and signs out.
+    await page.evaluate(() => { showPage('lms-chat'); }); await page.waitForTimeout(1200);
+    await page.evaluate(() => { const rid = lmsChatRooms.find(r => r.type === 'class' && /Welding/.test(r.name)).id, now = Date.now();
+      lmsChatMessages[rid] = Array.from({ length: 14 }, (_, i) => ({ id: 'TR' + i, type: 'text', senderId: i % 2 ? 'USR-mthompson' : 'USR-trichards', senderName: i % 2 ? 'Marcia Thompson' : 'Tameka Richards',
+        text: 'Message ' + i + ': please bring the workshop record book and your safety goggles on Monday.', timestamp: new Date(now - (20 - i) * 600000).toISOString(), readBy: [] }));
+      saveLmsChatData(); });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => logout()); await page.waitForTimeout(1200);
+    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.evaluate(() => { if (!loginSyncCompleted) { loginSyncCompleted = true; enableLoginButtons(); } const l = document.getElementById('studentLogin'); if (!l.classList.contains('active')) document.querySelector('#studentCard .role-enter-btn').click(); });
+    await page.waitForTimeout(200);
+    await page.fill('#studentUser', 'tameka.richards'); await page.fill('#studentPass', 'Trainee-Pass-2026'); await page.press('#studentPass', 'Enter');
+    await page.waitForFunction(() => typeof currentRole !== 'undefined' && currentRole === 'student' && document.getElementById('appShell').classList.contains('active'), null, { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { document.querySelectorAll('.cestis-alert-overlay').forEach(m => m.remove()); document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); showPage('s-lms-chat'); });
+    await page.waitForTimeout(1500);
+    const rooms = await page.evaluate(() => lmsChatGetUserRooms().map(r => r.id));
+    ok(rooms.length >= 1, 'she has her class chat (' + rooms.length + ')');
+    await page.evaluate(id => lmsChatOpenRoom(id, 'student'), rooms[0]); await page.waitForTimeout(500);
+    const c = await page.evaluate(() => { const box = document.getElementById('studentChatInput'), area = box.closest('.lms-chat-input-area'), b = box.getBoundingClientRect(), a = area.getBoundingClientRect(), btns = [...area.querySelectorAll('button')].filter(x => getComputedStyle(x).display !== 'none').map(x => x.getBoundingClientRect());
+      const h = document.getElementById('studentChatHeaderName');
+      return { full: b.width >= a.width - 40, under: btns.length >= 4 && btns.every(r => r.top >= b.bottom - 1 && r.width >= 44 && r.height >= 44), name: h.scrollWidth <= h.clientWidth + 1, sideways: document.documentElement.scrollWidth > innerWidth + 1 }; });
+    ok(c.full && c.under && c.name && !c.sideways, 'her message box has the full width, the buttons under it are finger-sized, the room name is whole — got: ' + JSON.stringify(c));
+    // Her own message at the very top of the list: its buttons are not left under the header.
+    const top = await page.evaluate(async () => { const list = document.getElementById('studentChatMessages'), mine = [...list.querySelectorAll('.lms-chat-msg.sent')];
+      const m = mine[Math.floor(mine.length / 2)]; list.scrollTop += m.getBoundingClientRect().top - list.getBoundingClientRect().top;   // its top edge on the list's top edge
+      m.querySelector('.msg-text').click(); await new Promise(r => setTimeout(r, 400));
+      const L = list.getBoundingClientRect(); return [...m.querySelectorAll('.msg-actions button')].map(b => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top >= L.top - 1 && r.bottom <= L.bottom + 1 && r.left >= 0 && r.right <= innerWidth; }); });
+    ok(top.length === 2 && top.every(Boolean), 'Edit and Delete on a message at the top of the list come fully into view — got: ' + JSON.stringify(top));
+    await ctx.close();
+  }
   ok(errors.length === 0, 'no page errors — got: ' + errors.join(' | '));
   await browser.close(); if (srv.close) srv.close();
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
