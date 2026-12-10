@@ -280,6 +280,10 @@ async function runFor(file) {
     pg.unsyncSalaryFromPayslip({ id: 110, uid: 'T-sal', date: '2026-08-28', details: 'J. Brown', payment: 80000, category: 'Coordinator Salary' });
     const jb2 = JSON.parse(pg._backing.cestisPayroll).payrollRuns[0].results.find(r => r.empName === 'J. Brown');
     assert(jb2.cbPaid === 0 && jb2.gross === 95000, PAGE + ': deleting the cheque unwinds only its own link');
+    // A payee written as a staff member's name with a note in brackets is that member of staff.
+    pg.syncSalaryToPayslip({ id: 112, uid: 'T-alias', date: '2026-08-29', details: 'J. Brown (Programme Coordinator/Centre Manager)', payment: 5000, category: 'Coordinator Salary' });
+    const pd3 = JSON.parse(pg._backing.cestisPayroll), jb3 = pd3.payrollRuns[0].results.filter(r => /J\. Brown/.test(r.empName));
+    assert(jb3.length === 1 && jb3[0].empName === 'J. Brown' && jb3[0].cbPaid === 5000, PAGE + ': "J. Brown (note)" files under J. Brown, not as a second person (got ' + jb3.map(r => r.empName).join(' | ') + ')');
   }
 
   console.log('A new device opens today\'s quarter with nothing seeded (finance-25)');

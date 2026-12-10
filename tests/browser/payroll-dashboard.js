@@ -220,6 +220,19 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
       return { flag: !!e.offPayroll, ded: e.totalEmpDeductions, gross: after.gross - before.gross, other: before.other - after.other };
     });
     ok(!r5.flag && r5.ded > 0 && Math.abs(r5.gross - 200000) < 0.005 && Math.abs(r5.other - 100000) < 0.005, 'editing a payment made without deductions puts its gross and deductions in the totals — got: ' + JSON.stringify(r5));
+    // The same person under the Cashbook's cheque-line wording is one person, not two.
+    const r6 = await page.evaluate(() => {
+      DATA = defaultData(); applyBuiltInPayrollHistory();
+      const alias = 'Steve Barrett (Programme Coordinator/Centre Manager)';
+      DATA.employees.push({ name: alias, designation: 'Coordinator Salary', type: 'FT', salary: 0, trn: '123-456-789' });
+      DATA.payrollRuns.push({ date: '2026-08-01', cashbookSynced: true, results: [{ empName: alias, designation: 'Coordinator Salary', gross: 150000, netPay: 150000, totalEmpDeductions: 0, totalErContributions: 0, cashbookSynced: true, cashbookTxns: { a: 150000 } }] });
+      DATA.payrollRuns.find(x => x.date === '2026-10-31').results.push({ empName: alias, gross: 100000, netPay: 100000, totalEmpDeductions: 0, totalErContributions: 0, cashbookSynced: true, cashbookTxns: { b: 100000 } });
+      const netBefore = dashFigures(2026).total.netPay, first = pyFoldAliasNames(), again = pyFoldAliasNames();
+      const steves = DATA.employees.filter(e => /Steve Barrett/.test(e.name)), aug = DATA.payrollRuns.find(x => x.date === '2026-08-01').results, oct = DATA.payrollRuns.find(x => x.date === '2026-10-31').results.filter(x => /Steve Barrett/.test(x.empName));
+      return { first, again, steves: steves.map(e => e.name + '/' + e.designation + '/' + e.trn).join(), aug: aug.map(x => x.empName + ':' + x.gross).join(), oct: oct.map(x => x.empName + ':' + x.gross).join(), added: dashFigures(2026).total.netPay - netBefore, tomb: !!DATA.deleted['emp:' + alias.toLowerCase()] };
+    });
+    ok(r6.first && !r6.again && r6.steves === 'Steve Barrett/Programme Coordinator/123-456-789' && r6.aug === 'Steve Barrett:150000' && r6.oct === 'Steve Barrett:100000' && r6.tomb && Math.abs(r6.added + 100000) < 0.005,   // October's cheque was counted twice before
+      '"Steve Barrett (Programme Coordinator/Centre Manager)" and "Steve Barrett" become one member of staff, with one entry a month — got: ' + JSON.stringify(r6));
     ok(errs.length === 0, 'no page errors — got: ' + errs.join(' | '));
     await ctx.close();
   }

@@ -5553,6 +5553,53 @@ details.tidy-more > summary { cursor:pointer; font-weight:600; color:var(--text-
   [style*="font-size: 10px"], [style*="font-size:11px"], [style*="font-size: 11px"], [style*="font-size:11.5px"],
   [style*="font-size: 11.5px"] { font-size:12px !important; }
 }
+
+/* ── LMS Chat: the message box (2026-12) ─────────────────────────────────────
+   Three round buttons, the box and Send shared one row, so in a narrow chat —
+   a phone, a tablet, a laptop with the menu open — the box was a 150px sliver
+   that showed four or five words a line, and a read-only notice wrapped out of
+   it behind a scrollbar. Where the conversation pane is narrow the box now has
+   the full width and the buttons sit on their own row under it. The pane is
+   measured (a container query), not the screen: a 1,040px laptop window with
+   the menu and the room list open leaves the conversation under 400px. The
+   screen-width rule below it is the same layout for a browser without
+   container queries. */
+.lms-chat-main { container-type:inline-size; container-name:lmschat; }
+.lms-chat-input-area .msg-input { overflow-y:hidden; scrollbar-width:thin; }
+.lms-chat-input-area .msg-input.is-full { overflow-y:auto; }
+.lms-chat-input-area .msg-input::placeholder { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-muted); }
+/* A course that has ended: nothing can be sent, so the buttons go and the notice has the row. */
+.lms-chat-input-area.is-readonly > button { display:none; }
+.lms-chat-input-area.is-readonly .msg-input { text-align:center; opacity:1; cursor:not-allowed; border-style:dashed; }
+.lms-chat-main-header { gap:10px; }
+.lms-chat-main-header-left { min-width:0; flex:1; }
+.lms-chat-header-info { min-width:0; }
+.lms-chat-header-info h4, .lms-chat-header-info span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lms-chat-header-actions { flex-shrink:0; }
+@media(max-width:1100px) and (min-width:769px) {
+  .lms-chat-sidebar { width:270px; min-width:270px; }
+}
+@media(max-width:768px) {
+  .lms-chat-container { height:calc(100dvh - var(--topbar-h) - 32px); }
+  .lms-chat-input-area { flex-wrap:wrap; max-height:none; row-gap:8px; padding-bottom:max(10px, env(safe-area-inset-bottom)); }
+  .lms-chat-input-area .msg-input { order:-1; flex:1 1 100%; font-size:16px; max-height:132px; }
+  .lms-chat-input-area .send-btn { margin-left:auto; }
+  .lms-chat-input-area .emoji-btn { display:flex; }
+}
+@media(max-width:480px) {
+  .lms-chat-container { height:calc(100dvh - var(--topbar-h) - 16px); }
+}
+@container lmschat (max-width:560px) {
+  .lms-chat-input-area { flex-wrap:wrap; max-height:none; row-gap:8px; padding:10px 12px; }
+  .lms-chat-input-area .msg-input { order:-1; flex:1 1 100%; max-height:132px; }
+  .lms-chat-input-area .send-btn { margin-left:auto; }
+  .lms-chat-main-header { padding:10px 12px; }
+  .lms-chat-main-header-left { gap:8px; }
+  .lms-chat-header-actions { gap:4px; }
+}
+@container lmschat (max-width:400px) {
+  .lms-chat-main-header-left .lms-chat-avatar { display:none !important; }
+}
 </style>
 <script src="vendor/peerjs-1.5.4.min.js"></script>
 <script>window.Peer||(document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js">\x3C/script>'))</script>
@@ -48689,6 +48736,9 @@ function lmsChatOpenRoom(roomId, prefix) {
   if(_composer) {
     _composer.disabled = !!_ended;
     _composer.placeholder = _ended ? '🔒 Course ended — chat is read-only' : 'Type a message...';
+    var _area = _composer.closest ? _composer.closest('.lms-chat-input-area') : null;
+    if(_area) _area.classList.toggle('is-readonly', !!_ended);
+    if(typeof lmsChatFitInput === 'function') lmsChatFitInput(_composer);
   }
   if(_ended && headerStatus) headerStatus.textContent = (room.type==='dm') ? headerStatus.textContent : 'Course ended · read-only';
 
@@ -48868,7 +48918,7 @@ function lmsChatSendMessage(prefix) {
   }
 
   input.value = '';
-  input.style.height = 'auto';
+  if(typeof lmsChatFitInput === 'function') lmsChatFitInput(input); else input.style.height = 'auto';
   lmsChatRenderMessages(prefix);
   lmsChatRenderRoomList(prefix);
 
@@ -48883,11 +48933,24 @@ function lmsChatInputKeydown(e, prefix) {
   }
   // Auto-resize textarea
   var el = e.target;
-  setTimeout(function() {
-    el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
-  }, 0);
+  setTimeout(function() { lmsChatFitInput(el); }, 0);
 }
+/* The message box grows with what is typed, up to its CSS max-height, and only
+   then scrolls. It listened to keydown alone, so text that arrived any other
+   way — pasted, dictated, a phone keyboard's suggestion, an emoji from the
+   picker — left a one-line box with the rest hidden. */
+function lmsChatFitInput(el) {
+  if(!el || !el.style) return;
+  el.style.height = 'auto';
+  var max = parseFloat(getComputedStyle(el).maxHeight) || 120;
+  var need = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+  el.style.height = el.value ? Math.min(need, max) + 'px' : '';
+  el.classList.toggle('is-full', need > max);
+}
+document.addEventListener('input', function(e) {
+  var el = e.target;
+  if(el && el.classList && el.classList.contains('msg-input') && el.closest && el.closest('.lms-chat-input-area')) lmsChatFitInput(el);
+});
 
 // Edit a message
 function lmsChatEditMessage(msgId) {
@@ -64719,6 +64782,8 @@ function ttUnmount(){
 
         function updateTimer() {
             if (!currentSession) return;
+            // Left open in a tab that was never closed: stop at the same limit.
+            if (clockForgotten(currentSession)) { showForgottenClockOut(); return; }
 
             let startTime;
             if (currentSession.status === 'working') {
@@ -64770,6 +64835,87 @@ function ttUnmount(){
             document.getElementById('totalBreakTime').textContent = formatSecondsToHoursMinutes(breakSeconds);
         }
 
+        /* A session nobody clocked out of. The clock used to go on counting
+           from the old clock-in for as long as the session stayed open — a
+           session left open in September read as 1,991 hours worked in
+           December, and clocking out then would have recorded all of it.
+           Past CLOCK_FORGOTTEN_HOURS the clock stops, and the person is asked
+           for the time they actually finished; the record is marked as
+           entered afterwards. */
+        const CLOCK_FORGOTTEN_HOURS = 16;
+        function clockForgotten(s) {
+            if (!s || (s.status !== 'working' && s.status !== 'break')) return false;
+            const t = new Date(s.clockIn).getTime();
+            return !isNaN(t) && Date.now() - t > CLOCK_FORGOTTEN_HOURS * 3600000;
+        }
+        function clockForgottenToast(msg, kind) {
+            (typeof ttc_showToast === 'function' ? ttc_showToast : showToast)(msg, kind);
+        }
+        function showForgottenClockOut() {
+            clearInterval(timerInterval);
+            ['clockInBtn', 'startBreakBtn', 'endBreakBtn', 'clockOutBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
+            const inAt = new Date(currentSession.clockIn);
+            const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+            set('currentTimer', '--:--:--');
+            set('timerLabel', 'Not clocked out');
+            set('currentStatus', 'Clock-out missing');
+            set('totalWorkTime', '—');
+            set('totalBreakTime', '—');
+            const banner = document.getElementById('resumedSessionBanner');
+            if (!banner) return;
+            if (banner.dataset.plain === undefined) banner.dataset.plain = banner.innerHTML;
+            banner.innerHTML = '<div style="color:#92400e;font-weight:600;margin-bottom:0.5rem;">You did not clock out on ' +
+                inAt.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) +
+                ' (clocked in ' + inAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '). The clock has stopped counting.</div>' +
+                '<label for="forgottenOutTime" style="color:#92400e;">Time you finished work that day: </label>' +
+                '<input type="time" id="forgottenOutTime" style="padding:0.4rem 0.5rem;border:1px solid #f59e0b;border-radius:8px;font-size:1rem;"> ' +
+                '<button type="button" id="forgottenOutSave" onclick="saveForgottenClockOut()" style="padding:0.45rem 0.9rem;border:0;border-radius:8px;background:#b45309;color:#fff;font-weight:600;font-size:1rem;cursor:pointer;">Save clock-out</button>';
+            banner.style.display = 'block';
+        }
+        function saveForgottenClockOut() {
+            if (!currentSession || !clockForgotten(currentSession)) return;
+            const v = (document.getElementById('forgottenOutTime') || {}).value || '';
+            const m = /^(\d{1,2}):(\d{2})/.exec(v);
+            if (!m) { clockForgottenToast('Enter the time you finished work', 'warning'); return; }
+            const inAt = new Date(currentSession.clockIn);
+            const out = new Date(inAt.getFullYear(), inAt.getMonth(), inAt.getDate(), Number(m[1]), Number(m[2]), 0);
+            if (out <= inAt) out.setDate(out.getDate() + 1);          // worked past midnight
+            if (out - inAt > CLOCK_FORGOTTEN_HOURS * 3600000 || out > new Date()) {
+                clockForgottenToast('That time is more than ' + CLOCK_FORGOTTEN_HOURS + ' hours after you clocked in. Enter the time you finished.', 'warning');
+                return;
+            }
+            if (!Array.isArray(currentSession.breaks)) currentSession.breaks = [];
+            // Breaks already taken that day stay as recorded, so work cannot have ended before the last of them did.
+            const lastBreakEnd = currentSession.breaks.reduce((t, b) => Math.max(t, new Date(b && b.end).getTime() || 0), 0);
+            if (out.getTime() < lastBreakEnd) {
+                clockForgottenToast('That is before your last break ended (' + new Date(lastBreakEnd).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '). Enter the time you finished.', 'warning');
+                return;
+            }
+            if (currentSession.status === 'break' && currentSession.currentBreakStart) {
+                const bs = new Date(currentSession.currentBreakStart);
+                const end = out > bs ? out : bs;
+                currentSession.breaks.push({ start: currentSession.currentBreakStart, end: end.toISOString(), duration: (end - bs) / 1000 });
+            }
+            currentSession.currentBreakStart = null;
+            currentSession.clockOut = out.toISOString();
+            currentSession.status = 'completed';
+            currentSession.clockOutEnteredLater = true;
+            currentSession.lastModified = new Date().toISOString();
+            const idx = timeRecords.findIndex(r => r.id === currentSession.id);
+            if (idx !== -1) timeRecords[idx] = currentSession;
+            saveTimeRecords();
+            const banner = document.getElementById('resumedSessionBanner');
+            if (banner) { banner.style.display = 'none'; if (banner.dataset.plain !== undefined) banner.innerHTML = banner.dataset.plain; }
+            const label = document.getElementById('timerLabel'); if (label) label.textContent = 'Working Time';
+            stopTimer();
+            updateClockInterface();
+            renderTodayLog();
+            renderHistory();
+            clockForgottenToast('Clock-out saved. You can clock in again.', 'success');
+            stopAutoSync();
+            silentCloudSync(true);
+        }
+
         // Load Today's Session
         function loadTodaysSession() {
             const today = localDateStr();
@@ -64789,6 +64935,7 @@ function ttUnmount(){
             if (openSessions.length > 0) {
                 currentSession = openSessions[openSessions.length - 1];
                 updateClockInterface();
+                if (clockForgotten(currentSession)) { showForgottenClockOut(); return; }
                 if (currentSession.status === 'working' || currentSession.status === 'break') {
                     startTimer();
 
@@ -64798,6 +64945,7 @@ function ttUnmount(){
                         ? clockInDate.toLocaleTimeString()
                         : clockInDate.toLocaleString();
                     if (resumedBanner) {
+                        if (resumedBanner.dataset.plain !== undefined) resumedBanner.innerHTML = resumedBanner.dataset.plain;
                         document.getElementById('resumedSessionTime').textContent = clockInLabel;
                         resumedBanner.style.display = 'block';
                     }

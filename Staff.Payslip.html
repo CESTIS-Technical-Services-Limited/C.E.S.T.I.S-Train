@@ -1782,6 +1782,7 @@ function _mergeDataIntoLocal(incoming){
   }
 
   if(_psYieldBuiltIn())summary.updatedRuns++;
+  if(typeof pyFoldAliasNames==='function'&&pyFoldAliasNames())summary.updatedRuns++;
 
   // What the merge produced is the new baseline: nothing in it was edited here.
   _psStamp(true);
@@ -1887,6 +1888,7 @@ function _autoSaveTick(){
     }
     _payslipStoreChangedElsewhere = false;
     _mergeFromLocalStorage();
+    if(typeof pyFoldAliasNames==='function'&&pyFoldAliasNames())_dataDirty=true;
     var currentHash=_dataHash(DATA);
     if(_dataDirty||currentHash!==_lastSaveHash){
       console.log('[AutoSave] Saving data (dirty='+_dataDirty+', hashChanged='+(currentHash!==_lastSaveHash)+')');
@@ -3961,6 +3963,51 @@ const PAYROLL_HISTORY={"id":"fy2026-apr-nov","stamp":"2026-12-10T20:08:54.000Z",
 // a worked-out payroll: see below); an entry made or
 // changed since is left alone, and so is everything after the first time
 // (delete a month and it stays deleted).
+/* One person, one entry. The Cashbook files a salary payment under the payee as
+   written on the cheque line — "Steve Barrett (Programme Coordinator/Centre
+   Manager)" — and Payroll listed that beside the member of staff "Steve
+   Barrett" as a second person. A name that is a staff member's name followed
+   by a note in brackets is that member of staff: their staff record absorbs
+   the other (blank details are filled from it), and its payroll entries move
+   under the one name. Returns true when anything changed. */
+function pyBareName(n){return String(n||'').replace(/\s*\([^()]*\)\s*$/,'').trim();}
+function pyFoldAliasNames(){
+  var changed=false,now=new Date().toISOString(),staff={};
+  if(!DATA||!Array.isArray(DATA.employees)||!Array.isArray(DATA.payrollRuns))return false;
+  var low=function(n){return String(n||'').trim().toLowerCase();};
+  DATA.employees.forEach(function(e){if(e&&e.name&&pyBareName(e.name)===String(e.name).trim())staff[low(e.name)]=e;});
+  var owner=function(n){var b=pyBareName(n);return b&&low(b)!==low(n)?(staff[low(b)]||null):null;};
+  DATA.employees=DATA.employees.filter(function(e){
+    var o=e&&e.name?owner(e.name):null;
+    if(!o)return true;
+    Object.keys(e).forEach(function(k){if(k!=='name'&&k!=='designation'&&k!=='updatedAt'&&_psBlank(o[k])&&!_psBlank(e[k])){o[k]=e[k];o.updatedAt=now;}});
+    _psRecordDeleted(_psKeyEmp(e));changed=true;return false;
+  });
+  DATA.payrollRuns.forEach(function(run){
+    if(!run||!Array.isArray(run.results))return;
+    run.results=run.results.filter(function(a){
+      var o=a&&a.empName?owner(a.empName):null;
+      if(!o)return true;
+      var oldKey=_psKeyRes(run,a),target=run.results.find(function(r){return r&&r!==a&&low(r.empName)===low(o.name);});
+      _psRecordDeleted(oldKey);changed=true;
+      if(!target){
+        // The only entry for this person in the run: it carries on under the one name.
+        a.empName=o.name;if(o.designation)a.designation=o.designation;a.updatedAt=now;
+        return true;
+      }
+      // Already entered under the one name: that entry stands; the cheques
+      // the Cashbook linked to the other are noted beside it.
+      if(a.cashbookTxns&&typeof a.cashbookTxns==='object'&&!target.seed){
+        target.cashbookTxns=Object.assign({},a.cashbookTxns,target.cashbookTxns||{});
+        var total=Object.keys(target.cashbookTxns).reduce(function(s,k){return s+(Number(target.cashbookTxns[k])||0);},0);
+        if(target.cashbookSynced){target.gross=total;target.netPay=total;}else target.cbPaid=total;
+        target.updatedAt=now;
+      }
+      return false;
+    });
+  });
+  return changed;
+}
 function applyBuiltInPayrollHistory(){
   try{
     var H=PAYROLL_HISTORY;
@@ -7297,6 +7344,7 @@ document.addEventListener('DOMContentLoaded',function(){
     if(needsSave)saveUsers(users);
 
     applyBuiltInPayrollHistory();
+    if(pyFoldAliasNames()){markDataDirty();saveStore();}
     pyDropStaleAdoption();
 
     // Check for existing session (CESTIS-MAIN-DASHBOARD uses sessionStorage)
