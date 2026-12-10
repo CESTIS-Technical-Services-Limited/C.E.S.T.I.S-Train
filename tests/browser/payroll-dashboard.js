@@ -146,13 +146,16 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     ok(!/"(trn|nis)":"[^"]/.test(blob) && !/"(mobile|dob|startDate)"/.test(blob) && !/\d{3}-\d{3}-\d{3,4}/.test(blob), 'with no TRN, NIS, date of birth or telephone number (the page is public)');
     const net = H.payrollRuns.reduce((s, r) => s + r.results.reduce((a, x) => a + x.netPay, 0), 0);
     ok(Math.abs(net - 4755195.21) < 0.005 && H.employees.length === 11 && H.payrollRuns.length === 5, 'eleven staff, five months, net pay J$4,755,195.21 as the Budget vs Actual report has it — got ' + net.toFixed(2));
+    const onPayroll = H.payrollRuns.reduce((s, r) => s + r.results.reduce((a, x) => a + (x.offPayroll ? 0 : x.gross), 0), 0);
+    ok(Math.abs(onPayroll - 4832715.45) < 0.005, 'gross payroll before deductions is J$4,832,715.45, as the report has it — got ' + onPayroll.toFixed(2));
     ok(H.payrollRuns.every(r => r.results.every(x => Math.abs(x.gross - x.totalEmpDeductions - x.netPay) < 0.005 && Math.abs(x.nisEmp + x.nhtEmp + x.edTaxEmp + x.incomeTax - x.totalEmpDeductions) < 0.005)), 'every entry adds up: gross less its deductions is its net pay');
     const ctx = await browser.newContext({ timezoneId: 'America/Jamaica', viewport: { width: 1366, height: 768 } });
     await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
     const page = await ctx.newPage(); const errs = [];
     page.on('pageerror', e => errs.push(String(e))); page.on('dialog', d => d.accept());
     await page.goto(base + '/Staff.Payslip.html'); await page.waitForTimeout(2500);
-    let r = await page.evaluate(() => ({ emps: DATA.employees.length, runs: DATA.payrollRuns.length, net: dashFigures(2026).total.netPay, applied: DATA.seedsApplied }));
+    let r = await page.evaluate(() => ({ emps: DATA.employees.length, runs: DATA.payrollRuns.length, net: dashFigures(2026).total.netPay, gross: dashFigures(2026).total.gross, other: dashFigures(2026).total.other, applied: DATA.seedsApplied }));
+    ok(Math.abs(r.gross - 4832715.45) < 0.005 && Math.abs(r.other - 305059.5) < 0.005, 'the dashboard shows that gross, and the three payments made without deductions beside it — got: ' + r.gross + ' / ' + r.other);
     ok(r.emps === 11 && r.runs === 5 && Math.abs(r.net - 4755195.21) < 0.005 && r.applied.join() === 'fy2026-apr-nov', 'a computer with no payroll records opens with them — got: ' + JSON.stringify(r));
     // Entered since: a month deleted, an entry corrected, a TRN typed. A reload changes none of it.
     await page.evaluate(() => {
@@ -169,6 +172,18 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     await page.waitForTimeout(500); await page.reload(); await page.waitForTimeout(2500);
     const r2 = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date).sort().join(), net: DATA.payrollRuns.find(x => x.date === '2026-10-31').results[0].netPay, trn: DATA.employees[0].trn }));
     ok(JSON.stringify(r2) === JSON.stringify(r), 'and applying it a second time changes nothing — got: ' + JSON.stringify(r2));
+    // The financial year runs 1 April to 31 March, and each year has its own income tax threshold.
+    await page.evaluate(() => { const a = users.find(u => isAdminRole(u.role)); completeLogin(Object.assign({}, a)); });
+    const th = await page.evaluate(() => {
+      DATA.settings.annualThreshold = 1799376;                     // a computer still holding last year's Settings
+      const tax = (date, gross) => { DATA.employees = [{ name: 'T', type: 'FT', salary: gross }]; renderPayrollInput(); document.getElementById('payCycleDate').value = date; document.getElementById('grossInput_0').value = gross;
+        _adminPayrollUnlockedUntil = new Date(Date.now() + 600000); calculatePayroll(); return window._pendingPayroll.results[0]; };
+      return { mar: incomeTaxThresholdFor('2026-03-31'), apr: incomeTaxThresholdFor('2026-04-01'), nextMar: incomeTaxThresholdFor('2027-03-31'),
+        r26: tax('2026-04-30', 200000), r25: tax('2026-03-31', 200000), fyOfMarch: (() => { DATA.payrollRuns = [{ date: '2027-03-31', results: [] }]; return dashDefaultFY(); })() };
+    });
+    ok(th.mar === 1799376 && th.apr === 1902360 && th.nextMar === 1902360 && th.fyOfMarch === 2026, 'April to March: 31 March 2026 is still 2025/26 ($1,799,376), 1 April 2026 to 31 March 2027 is 2026/27 ($1,902,360) — got: ' + JSON.stringify([th.mar, th.apr, th.nextMar, th.fyOfMarch]));
+    ok(th.r26.incomeTax === 8867.5 && th.r26.netPay === 176767.5, 'a $200,000 salary in 2026/27 pays $8,867.50 income tax and takes home $176,767.50, as the Budget vs Actual report has it — got: ' + th.r26.incomeTax + ' / ' + th.r26.netPay);
+    ok(th.r25.incomeTax === 11013, 'and the same salary dated March 2026 is taxed at the 2025/26 threshold — got: ' + th.r25.incomeTax);
     // A computer that already worked out a payroll for one of its months keeps that month as it is.
     await page.evaluate(() => {
       DATA = defaultData();
