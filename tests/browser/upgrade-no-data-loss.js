@@ -986,7 +986,8 @@ const SIBLINGS = [
 async function exerciseSiblings(env, ctx, origin, label, noSave) {
   for (const sib of SIBLINGS) {
     const o = await env.open(ctx, sib.rel, { origin, settle: 2500 });
-    if (sib.login === 'cashbook') {
+    // An administrator signed in to the dashboard is not asked again (one sign-in).
+    if (sib.login === 'cashbook' && await o.page.evaluate(() => !document.getElementById('loginOverlay').classList.contains('hidden'))) {
       await o.page.fill('#loginUser', 'cestisadmin'); await o.page.fill('#loginPass', PW.admin);
       await o.page.evaluate(() => handleLogin({ preventDefault() {} }));
       await o.page.waitForTimeout(2500);
