@@ -5652,6 +5652,7 @@ details.tidy-more > summary { cursor:pointer; font-weight:600; color:var(--text-
 @container lmschat (max-width:560px) {
   .lms-chat-msg.sent .msg-actions { left:auto; right:6px; top:-14px; }
   .lms-chat-msg.received .msg-actions { right:auto; left:6px; top:-14px; }
+  .lms-chat-msg .msg-actions { z-index:2; scroll-margin:8px; }
   .lms-chat-msg .msg-actions button { width:32px; height:32px; font-size:14px; box-shadow:0 2px 6px rgba(0,0,0,0.35); }
   .lms-chat-messages { padding:14px 12px; }
   .lms-chat-msg { max-width:88%; }
@@ -49033,7 +49034,13 @@ document.addEventListener('click', function(e) {
   var keep = msg && !t.closest('a, button, input, .lms-chat-poll-option, .msg-file, .msg-img, .msg-sender') ? msg : null;
   var open = document.querySelectorAll('.lms-chat-msg.show-actions');
   for(var i = 0; i < open.length; i++) if(open[i] !== keep) open[i].classList.remove('show-actions');
-  if(keep) keep.classList.toggle('show-actions');
+  if(keep) {
+    keep.classList.toggle('show-actions');
+    // The buttons sit on the bubble's top corner: for the message at the top
+    // of the list they were half under the room's header. Bring them into view.
+    var acts = keep.classList.contains('show-actions') ? keep.querySelector('.msg-actions') : null;
+    if(acts && acts.scrollIntoView) { try { acts.scrollIntoView({ block:'nearest', inline:'nearest' }); } catch(err) {} }
+  }
 });
 document.addEventListener('input', function(e) {
   var el = e.target;
