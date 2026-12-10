@@ -5608,6 +5608,45 @@ details.tidy-more > summary { cursor:pointer; font-weight:600; color:var(--text-
    was one tall card per row; Manage Members squeezed name, role and programme
    on one line and broke names in two. Text boxes are 16px so an iPhone does
    not zoom the page when one is tapped, and pop-ups use the visible height. */
+/* ── LMS Chat calls (2026-12) ────────────────────────────────────────────────
+   A video call stacked one 16:9 tile per row. With four people on a phone the
+   tiles ran past both ends of the screen, the screen did not scroll, and Mute
+   and Hang Up were below the bottom edge — the call could not be ended. The
+   tiles now share the space the names and buttons leave: the grid shrinks and
+   scrolls inside itself, three or more people go two to a row on a phone, and
+   the buttons always stay on the screen. */
+.lms-call-overlay { padding:16px 12px max(16px, env(safe-area-inset-bottom)); box-sizing:border-box; height:100vh; height:100dvh; }
+.lms-call-overlay > * { flex-shrink:0; max-width:100%; }
+.lms-call-overlay .call-name, .lms-call-overlay .call-status { text-align:center; overflow-wrap:anywhere; }
+.lms-call-overlay .call-controls { flex-wrap:wrap; justify-content:center; }
+.lms-call-overlay > .lms-video-call-grid {
+  flex:0 1 auto; min-height:0; max-height:none; overflow-y:auto; align-content:start;
+  width:100%; max-width:1200px; scrollbar-width:thin;
+}
+.lms-video-call-grid video { display:block; object-fit:cover; }
+.lms-video-call-grid .video-tile .tile-name { max-width:calc(100% - 16px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; }
+@media(max-width:600px) {
+  .lms-call-overlay { gap:12px; }
+  .lms-call-overlay .call-name { font-size:17px; margin-top:0 !important; }
+  .lms-call-overlay .call-controls { margin-top:4px; gap:14px; }
+  .lms-call-overlay .call-avatar { width:96px; height:96px; font-size:40px; }
+  .lms-video-call-grid { grid-template-columns:minmax(0, 1fr); gap:8px; }
+  .lms-video-call-grid:has(.video-tile:nth-child(3)) { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .lms-video-call-grid:has(.video-tile:nth-child(3)) video { aspect-ratio:4/3; }
+  .lms-incoming-call { top:12px; right:12px; left:12px; width:auto; max-width:none; padding:16px; }
+  .lms-incoming-call .ic-info { min-width:0; }
+  .lms-incoming-call .ic-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .lms-incoming-call .ic-actions button { min-height:44px; }
+}
+/* A phone on its side: little height, so the tiles go in a row and the text shrinks. */
+@media(max-height:500px) {
+  .lms-call-overlay { gap:6px; padding-top:8px; padding-bottom:max(8px, env(safe-area-inset-bottom)); }
+  .lms-call-overlay .call-name { font-size:15px; margin-top:0 !important; }
+  .lms-call-overlay .call-controls { margin-top:0; }
+  .lms-call-overlay .call-btn { width:48px; height:48px; font-size:20px; }
+  .lms-call-overlay .call-avatar { width:64px; height:64px; font-size:28px; }
+  .lms-video-call-grid, .lms-video-call-grid:has(.video-tile:nth-child(3)) { grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
+}
 /* A touch screen has no hover: a tap on a message shows its buttons (see the click handler by lmsChatFitInput). */
 .lms-chat-msg.show-actions .msg-actions { display:flex; }
 @container lmschat (max-width:560px) {
