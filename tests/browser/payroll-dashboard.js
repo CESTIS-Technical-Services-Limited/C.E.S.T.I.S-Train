@@ -169,6 +169,16 @@ const HISTORY = { version: '1.1', seed: { replaceMonths: true }, data: {
     await page.waitForTimeout(500); await page.reload(); await page.waitForTimeout(2500);
     const r2 = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date).sort().join(), net: DATA.payrollRuns.find(x => x.date === '2026-10-31').results[0].netPay, trn: DATA.employees[0].trn }));
     ok(JSON.stringify(r2) === JSON.stringify(r), 'and applying it a second time changes nothing — got: ' + JSON.stringify(r2));
+    // A computer that already worked out a payroll for one of its months keeps that month as it is.
+    await page.evaluate(() => {
+      DATA = defaultData();
+      DATA.employees = [{ name: 'Steve Barrett', designation: 'Coordinator', type: 'FT', salary: 1 }];
+      DATA.payrollRuns = [{ date: '2026-07-25', results: [{ empName: 'Steve Barrett', gross: 500, netPay: 450, nisEmp: 50, nhtEmp: 0, edTaxEmp: 0, incomeTax: 0, totalEmpDeductions: 50, totalErContributions: 0 }] },
+        { date: '2026-10-31', results: [{ empName: 'Steve Barrett (Payment)', gross: 100000, netPay: 100000, totalEmpDeductions: 0, totalErContributions: 0 }] }];
+      applyBuiltInPayrollHistory();
+    });
+    const r3 = await page.evaluate(() => ({ runs: DATA.payrollRuns.map(x => x.date + ':' + x.results.length).sort().join(), july: DATA.payrollRuns.find(x => x.date === '2026-07-25').results[0].netPay }));
+    ok(r3.runs === '2026-04-30:10,2026-05-31:10,2026-06-30:10,2026-07-25:1,2026-10-31:11' && r3.july === 450, 'a worked-out payroll already here is left alone; bare cheque totals give way — got: ' + JSON.stringify(r3));
     ok(errs.length === 0, 'no page errors — got: ' + errs.join(' | '));
     await ctx.close();
   }
