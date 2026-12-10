@@ -64822,6 +64822,12 @@ function ttUnmount(){
                 return;
             }
             if (!Array.isArray(currentSession.breaks)) currentSession.breaks = [];
+            // Breaks already taken that day stay as recorded, so work cannot have ended before the last of them did.
+            const lastBreakEnd = currentSession.breaks.reduce((t, b) => Math.max(t, new Date(b && b.end).getTime() || 0), 0);
+            if (out.getTime() < lastBreakEnd) {
+                clockForgottenToast('That is before your last break ended (' + new Date(lastBreakEnd).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '). Enter the time you finished.', 'warning');
+                return;
+            }
             if (currentSession.status === 'break' && currentSession.currentBreakStart) {
                 const bs = new Date(currentSession.currentBreakStart);
                 const end = out > bs ? out : bs;

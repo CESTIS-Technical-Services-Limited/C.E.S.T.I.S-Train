@@ -75,6 +75,14 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   const b = await page.evaluate(() => ({ status: timeRecords[0].status, brk: timeRecords[0].breaks.length, dur: timeRecords[0].breaks[0] && timeRecords[0].breaks[0].duration / 3600, open: timeRecords[0].currentBreakStart }));
   ok(b.status === 'completed' && b.brk === 1 && b.dur > 1.9 && b.dur < 2.1 && b.open === null, 'the break ends at the finish time, not today — got: ' + JSON.stringify(b));
 
+  console.log('A finish time before a break already taken is refused');
+  const cMs = await open(40, 'working');
+  await page.evaluate(ms => { timeRecords[0].breaks = [{ start: new Date(ms + 4 * 3600000).toISOString(), end: new Date(ms + 9 * 3600000).toISOString(), duration: 5 * 3600 }]; }, cMs);
+  await page.fill('#forgottenOutTime', await tm(cMs + 3600000)); await page.click('#forgottenOutSave');
+  ok((await look()).status === 'working', 'one hour in, with a break recorded from hour four to nine: refused');
+  await page.fill('#forgottenOutTime', await tm(cMs + 10 * 3600000)); await page.click('#forgottenOutSave');
+  ok((await look()).status === 'completed', 'after that break: saved');
+
   console.log('The dashboard\'s own copy of the time clock has the same rule');
   const cut = f => { const s = fs.readFileSync(path.join(ROOT, f), 'utf8'), i = s.indexOf('const CLOCK_FORGOTTEN_HOURS'), j = s.indexOf("// Load Today's Session", i); return i > 0 && j > i ? s.slice(i, j) : f; };
   ok(cut('index.html') === cut('Staff.Clock.in.html'), 'index.html carries the same code');
