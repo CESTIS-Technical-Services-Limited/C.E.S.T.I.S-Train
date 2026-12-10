@@ -53,7 +53,7 @@ npm run build:offline          # stamp the ?v= tags (npm run stamp), then regene
 npm run test:browser           # real Chromium over the real pages (zero uncaught errors)
 npm run test:browser:flows     # a whole training day, live class to certificate, through the real screens
 npm run test:browser:upgrade   # a Centre's data written by the previous version, opened by this one
-#   ...and the other test:browser:* suites (37 in all; see package.json) — run them one at a time
+#   ...and the other test:browser:* suites (38 in all; see package.json) — run them one at a time
 node megadata/bootstrap-cli.js --src tests/fixtures    # migration dry-run over the real (anonymised) backup
 ```
 

@@ -6147,6 +6147,8 @@
 
         function updateTimer() {
             if (!currentSession) return;
+            // Left open in a tab that was never closed: stop at the same limit.
+            if (clockForgotten(currentSession)) { showForgottenClockOut(); return; }
 
             let startTime;
             if (currentSession.status === 'working') {
@@ -6208,6 +6210,81 @@
             return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
         }
 
+        /* A session nobody clocked out of. The clock used to go on counting
+           from the old clock-in for as long as the session stayed open — a
+           session left open in September read as 1,991 hours worked in
+           December, and clocking out then would have recorded all of it.
+           Past CLOCK_FORGOTTEN_HOURS the clock stops, and the person is asked
+           for the time they actually finished; the record is marked as
+           entered afterwards. */
+        const CLOCK_FORGOTTEN_HOURS = 16;
+        function clockForgotten(s) {
+            if (!s || (s.status !== 'working' && s.status !== 'break')) return false;
+            const t = new Date(s.clockIn).getTime();
+            return !isNaN(t) && Date.now() - t > CLOCK_FORGOTTEN_HOURS * 3600000;
+        }
+        function clockForgottenToast(msg, kind) {
+            (typeof ttc_showToast === 'function' ? ttc_showToast : showToast)(msg, kind);
+        }
+        function showForgottenClockOut() {
+            clearInterval(timerInterval);
+            ['clockInBtn', 'startBreakBtn', 'endBreakBtn', 'clockOutBtn'].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
+            const inAt = new Date(currentSession.clockIn);
+            const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+            set('currentTimer', '--:--:--');
+            set('timerLabel', 'Not clocked out');
+            set('currentStatus', 'Clock-out missing');
+            set('totalWorkTime', '—');
+            set('totalBreakTime', '—');
+            const banner = document.getElementById('resumedSessionBanner');
+            if (!banner) return;
+            if (banner.dataset.plain === undefined) banner.dataset.plain = banner.innerHTML;
+            banner.innerHTML = '<div style="color:#92400e;font-weight:600;margin-bottom:0.5rem;">You did not clock out on ' +
+                inAt.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) +
+                ' (clocked in ' + inAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '). The clock has stopped counting.</div>' +
+                '<label for="forgottenOutTime" style="color:#92400e;">Time you finished work that day: </label>' +
+                '<input type="time" id="forgottenOutTime" style="padding:0.4rem 0.5rem;border:1px solid #f59e0b;border-radius:8px;font-size:1rem;"> ' +
+                '<button type="button" id="forgottenOutSave" onclick="saveForgottenClockOut()" style="padding:0.45rem 0.9rem;border:0;border-radius:8px;background:#b45309;color:#fff;font-weight:600;font-size:1rem;cursor:pointer;">Save clock-out</button>';
+            banner.style.display = 'block';
+        }
+        function saveForgottenClockOut() {
+            if (!currentSession || !clockForgotten(currentSession)) return;
+            const v = (document.getElementById('forgottenOutTime') || {}).value || '';
+            const m = /^(\d{1,2}):(\d{2})/.exec(v);
+            if (!m) { clockForgottenToast('Enter the time you finished work', 'warning'); return; }
+            const inAt = new Date(currentSession.clockIn);
+            const out = new Date(inAt.getFullYear(), inAt.getMonth(), inAt.getDate(), Number(m[1]), Number(m[2]), 0);
+            if (out <= inAt) out.setDate(out.getDate() + 1);          // worked past midnight
+            if (out - inAt > CLOCK_FORGOTTEN_HOURS * 3600000 || out > new Date()) {
+                clockForgottenToast('That time is more than ' + CLOCK_FORGOTTEN_HOURS + ' hours after you clocked in. Enter the time you finished.', 'warning');
+                return;
+            }
+            if (!Array.isArray(currentSession.breaks)) currentSession.breaks = [];
+            if (currentSession.status === 'break' && currentSession.currentBreakStart) {
+                const bs = new Date(currentSession.currentBreakStart);
+                const end = out > bs ? out : bs;
+                currentSession.breaks.push({ start: currentSession.currentBreakStart, end: end.toISOString(), duration: (end - bs) / 1000 });
+            }
+            currentSession.currentBreakStart = null;
+            currentSession.clockOut = out.toISOString();
+            currentSession.status = 'completed';
+            currentSession.clockOutEnteredLater = true;
+            currentSession.lastModified = new Date().toISOString();
+            const idx = timeRecords.findIndex(r => r.id === currentSession.id);
+            if (idx !== -1) timeRecords[idx] = currentSession;
+            saveTimeRecords();
+            const banner = document.getElementById('resumedSessionBanner');
+            if (banner) { banner.style.display = 'none'; if (banner.dataset.plain !== undefined) banner.innerHTML = banner.dataset.plain; }
+            const label = document.getElementById('timerLabel'); if (label) label.textContent = 'Working Time';
+            stopTimer();
+            updateClockInterface();
+            renderTodayLog();
+            renderHistory();
+            clockForgottenToast('Clock-out saved. You can clock in again.', 'success');
+            stopAutoSync();
+            silentCloudSync(true);
+        }
+
         // Load Today's Session
         function loadTodaysSession() {
             const today = clockLocalDate();
@@ -6227,6 +6304,7 @@
             if (openSessions.length > 0) {
                 currentSession = openSessions[openSessions.length - 1];
                 updateClockInterface();
+                if (clockForgotten(currentSession)) { showForgottenClockOut(); return; }
                 if (currentSession.status === 'working' || currentSession.status === 'break') {
                     startTimer();
 
@@ -6236,6 +6314,7 @@
                         ? clockInDate.toLocaleTimeString()
                         : clockInDate.toLocaleString();
                     if (resumedBanner) {
+                        if (resumedBanner.dataset.plain !== undefined) resumedBanner.innerHTML = resumedBanner.dataset.plain;
                         document.getElementById('resumedSessionTime').textContent = clockInLabel;
                         resumedBanner.style.display = 'block';
                     }
