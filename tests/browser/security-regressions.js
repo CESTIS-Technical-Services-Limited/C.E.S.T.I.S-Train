@@ -251,18 +251,17 @@ const ACCTS = {
     await p.evaluate(() => handleLogout());
     await p.close();
 
-    // First run: an administrator signed in to the dashboard sets Payroll's own password.
+    // One sign-in: an administrator signed in to the dashboard opens Payroll
+    // and the Cashbook as that person, with no second sign-in (and so without
+    // the published default ever being typed).
     await signIn(page, 'admin');
-    p = (await open(ctx, 'Staff.Payslip.html', 2000)).page;
-    await p.fill('#username', 'Cestisadmin'); await p.fill('#password', 'cestisadmin123$');
-    await p.evaluate(async () => { await handleLogin(); }); await p.waitForTimeout(1500);
-    ok(await p.evaluate(() => document.getElementById('loginStepNewPassword').style.display === 'block' && sessionStorage.getItem('isLoggedIn') !== 'true'),
-      'with an administrator signed in here, the default leads only to "set a new password"');
-    await p.fill('#newPassword', 'Payroll-Own-12'); await p.fill('#confirmNewPassword', 'Payroll-Own-12');
-    await p.evaluate(async () => { await resetPassword(); }); await p.waitForTimeout(1500);
-    s = await p.evaluate(() => ({ in: sessionStorage.getItem('isLoggedIn') === 'true', user: currentUser && currentUser.username,
-      stored: (JSON.parse(CESTISStore.getItem('dashboardUsers') || '[]')[0] || {}) }));
-    ok(s.in && s.user === 'Cestisadmin' && /^pbkdf2\$/.test(s.stored.password) && !s.stored.defaultPassword, 'after a password of its own, Payroll opens — ' + JSON.stringify({ in: s.in, user: s.user }));
+    p = (await open(ctx, 'Staff.Payslip.html', 2500)).page;
+    s = await p.evaluate(() => ({ in: sessionStorage.getItem('isLoggedIn') === 'true', lms: !!(currentUser && currentUser.lmsAccount), admin: !!(currentUser && currentUser.isAdmin),
+      form: getComputedStyle(document.getElementById('loginPage')).display !== 'none' }));
+    ok(s.in && s.lms && s.admin && !s.form, 'with an administrator signed in to the dashboard, Payroll opens as that administrator — ' + JSON.stringify(s));
+    await p.close();
+    p = (await open(ctx, 'CESTIS.Cashbook.html', 2500)).page;
+    ok(await p.evaluate(() => isAuthenticated() && document.getElementById('loginOverlay').classList.contains('hidden')), 'and so does the Cashbook');
     await p.close();
     await ctx.close();
   });

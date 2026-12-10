@@ -2545,7 +2545,6 @@ body.cmc-view-mode .cmc-view-ribbon {
         </div>
         <div class="nav-section">
             <div class="nav-label">Linked Dashboards</div>
-            <div class="nav-item" data-page="staff-payslip" onclick="showPageDirect('staff-payslip')"><span class="icon">💳</span> Staff Payslip</div>
             <div class="nav-item" data-page="virement-request" onclick="showPageDirect('virement-request')"><span class="icon">📤</span> Virement Request</div>
         </div>
         <!-- Cloud Sync Section -->
@@ -3150,19 +3149,6 @@ body.cmc-view-mode .cmc-view-ribbon {
                 </div>
             </div>
         </div>
-        <div id="page-staff-payslip" class="page">
-            <div class="page-header">
-                <div>
-                    <h2>Staff Payslip</h2>
-                    <div class="subtitle">Staff payslip management</div>
-                </div>
-                <div class="header-actions">
-                    <button class="btn btn-ghost btn-sm" onclick="window.open(EXTERNAL_LINKS.staffPayslip, '_blank', 'noopener,noreferrer')">Open in New Tab ↗</button>
-                </div>
-            </div>
-            <iframe src="Staff.Payslip.html" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
-        </div>
-
         <div id="page-virement-request" class="page">
             <div class="page-header">
                 <div>
@@ -3317,7 +3303,6 @@ body.cmc-view-mode .cmc-view-ribbon {
 // CONFIGURATION: External Links
 // ============================================================
 const EXTERNAL_LINKS = {
-    staffPayslip: 'Staff.Payslip.html',
     virementRequest: 'Virement.Request.html'
 };
 
@@ -9394,8 +9379,27 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch(e) { console.warn('[CMC view] init failed', e); }
         return;
     }
-    // Always require login on page load/refresh
+    // The page asks for a sign-in each time it loads —
     CESTISStore.removeItem(AUTH_SESSION_KEY);
+    // — except from an Administrator already signed in to the dashboard (this
+    // page inside it, or the dashboard open on this computer): one sign-in
+    // opens the office's books. Only a live Administrator session counts
+    // (CESTISCore.sessionAccess, the check School Fee opens by); Admin Staff
+    // and everyone else still meet the sign-in page.
+    try {
+        const SA = window.CESTISCore && CESTISCore.sessionAccess;
+        if (SA && SA.guard) SA.guard({ allowed: ['admin'] }, function (viewer) {
+            if (!viewer || !viewer.ok || !viewer.account) return;
+            if (isAuthenticated()) return;
+            CESTISStore.setItem(AUTH_SESSION_KEY, JSON.stringify({
+                loggedIn: true,
+                user: viewer.account.username || viewer.account.email || 'administrator',
+                role: viewer.account.role,
+                timestamp: Date.now()
+            }));
+            showApp();
+        });
+    } catch (e) { console.warn('[Cashbook] dashboard sign-in not carried over:', e); }
 
     // Check for Google OAuth callback token in URL hash (redirect flow fallback)
     const hashParams = new URLSearchParams(window.location.hash.substring(1));

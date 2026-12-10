@@ -6,7 +6,7 @@
 <script src="cestis-core.js?v=90ba463c"></script>
 <script src="cestis-form-modal.js?v=74020c38" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>C.E.S.T.I.S - Payroll Management System</title>
+<title>C.E.S.T.I.S - Payroll Dashboard</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all';this.onload=null"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"></noscript>
 <!-- OTPAuth library for TOTP (2FA) -->
 <script>
@@ -633,6 +633,82 @@ tr:hover td{background:rgba(59,130,246,.04)}
   [style*="font-size: .65rem"], [style*="font-size:0.7rem"], [style*="font-size: 0.7rem"],
   [style*="font-size:.7rem"], [style*="font-size: .7rem"], [style*="font-size:.72rem"], [style*="font-size: .72rem"] { font-size:12px !important; }
 }
+
+/* ===== Payroll Dashboard: layout and components (pd-) ===== */
+body{-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+.sidebar-nav{padding:.35rem 1.25rem;gap:.15rem;scrollbar-width:thin}
+.nav-item{padding:.55rem .85rem;font-size:.84rem}
+.nav-item .icon{display:inline-flex;width:18px;height:18px}
+.nav-item .icon svg{width:18px;height:18px}
+.nav-item:focus-visible,.btn:focus-visible,.pd-fy-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.main{padding:1.5rem 2rem 2.5rem;max-width:1480px;width:100%;margin:0 auto}
+.btn{border-radius:8px;padding:.55rem 1rem;font-size:.82rem;white-space:nowrap}
+.btn-sm{padding:.38rem .75rem;font-size:.75rem}
+.panel{border-radius:14px}
+.panel-head{gap:1rem;flex-wrap:wrap}
+.panel-head h3{font-size:1rem}
+.pd-panel-sub{font-size:.75rem;color:var(--text-muted);margin-top:.15rem}
+.pd-flush{padding:0}
+.pd-header{gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem}
+.pd-header h2{font-size:1.6rem;letter-spacing:-.01em}
+.pd-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.pd-fy{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:8px;background:var(--card);margin-right:.25rem}
+.pd-fy-btn{background:none;border:none;color:var(--text-dim);font-size:1.05rem;line-height:1;width:32px;height:34px;cursor:pointer;border-radius:7px;font-family:inherit}
+.pd-fy-btn:hover{color:var(--text);background:var(--primary-glow)}
+.pd-fy-label{font-size:.82rem;font-weight:600;padding:0 .5rem;min-width:86px;text-align:center;color:var(--text)}
+.pd-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin-bottom:1.25rem}
+.pd-kpi{padding:1.1rem 1.2rem 1.15rem;border-radius:14px}
+.pd-kpi .label{letter-spacing:.06em}
+.pd-kpi .value{font-size:1.4rem;letter-spacing:-.02em;margin-top:.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pd-kpi .sub{margin-top:.4rem;line-height:1.35}
+.pd-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1.25rem;align-items:stretch}
+.pd-grid>.panel{display:flex;flex-direction:column}
+.pd-grid>.panel>.panel-body{flex:1}
+.pd-chart{position:relative}
+.pd-chart svg{display:block;width:100%;height:auto}
+.pd-bar{fill:var(--cestis-blue,#3b82f6)}
+.pd-grid-line{stroke:var(--border);stroke-width:1}
+.pd-grid-line.pd-base{stroke:var(--text-muted);stroke-opacity:.55}
+.pd-axis{font-size:12px;fill:var(--text-muted);font-family:inherit}
+.pd-axis-off{fill-opacity:.6}
+.pd-hit{fill:transparent;cursor:default;outline:none}
+.pd-hit:hover,.pd-hit:focus{fill:var(--primary-glow)}
+.pd-tip{position:absolute;top:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.6rem .75rem;font-size:.75rem;min-width:190px;box-shadow:0 8px 24px rgba(0,0,0,.28);pointer-events:none;z-index:5}
+.pd-tip[hidden]{display:none}
+.pd-tip-h{font-weight:700;color:var(--text);margin-bottom:.3rem;font-size:.8rem}
+.pd-tip div{display:flex;justify-content:space-between;gap:1rem;color:var(--text-dim);line-height:1.6}
+.pd-tip b{color:var(--text);font-family:'JetBrains Mono',monospace;font-weight:600}
+.pd-table th{padding:.7rem 1.25rem;background:transparent}
+.pd-table td{padding:.75rem 1.25rem;font-size:.84rem;vertical-align:middle}
+.pd-table tbody tr:last-child td{border-bottom:none}
+.pd-table tfoot td{font-weight:700;border-top:1px solid var(--border);border-bottom:none;background:rgba(127,127,127,.06)}
+.pd-table.pd-compact th,.pd-table.pd-compact td{padding:.6rem .25rem}
+.pd-table.pd-compact tfoot td{background:transparent}
+.pd-table .pd-due td{color:var(--text-dim);font-weight:600;border-top:none;padding-top:0}
+.pd-nil{color:var(--text-muted)}
+.pd-strong{font-weight:700;color:var(--text)}
+.pd-period{font-weight:600}
+.pd-chip{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .6rem;border-radius:999px;font-size:.75rem;font-weight:600;border:1px solid var(--border);color:var(--text-dim)}
+.pd-chip::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.pd-chip-ok::before{background:var(--green)}
+.pd-chip-warn::before{background:var(--gold)}
+.pd-person{display:flex;align-items:center;gap:.75rem}
+.pd-avatar{width:34px;height:34px;border-radius:50%;background:var(--primary-glow);color:var(--primary);font-size:.75rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;letter-spacing:.02em}
+.pd-name{font-weight:600;color:var(--text)}
+.pd-role{font-size:.75rem;color:var(--text-muted);margin-top:.1rem}
+.pd-search input{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.45rem .75rem;color:var(--text);font-family:inherit;font-size:.82rem;width:230px;max-width:100%}
+.pd-search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-glow)}
+td.pd-empty,.pd-empty{text-align:center;padding:2.5rem 1rem;color:var(--text-muted);white-space:normal}
+.pd-empty strong{display:block;color:var(--text);font-size:.9rem;margin-bottom:.25rem}
+.pd-empty span{font-size:.8rem}
+.pd-empty-chart{padding:4rem 1rem}
+.tag-ft{color:var(--cestis-blue,#60a5fa)}
+.tag-pt{color:var(--gold)}
+@media(max-width:1250px){.pd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1000px){.pd-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.main{padding:1rem 1rem 2rem}.pd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.pd-header h2{font-size:1.35rem}.pd-search input{width:100%}}
+@media(max-width:460px){.pd-kpis{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <!-- Light or Dark, as this device chose on the dashboard (its sun/moon button), before the first paint; it follows a change made there. -->
 <script>(function(){function apply(){try{if(localStorage.getItem('cestisTheme')==='light')document.documentElement.setAttribute('data-theme','light');else document.documentElement.removeAttribute('data-theme');}catch(e){}}apply();try{window.addEventListener('storage',function(e){if(e.key==='cestisTheme')apply();});}catch(e){}})();</script>
@@ -652,7 +728,7 @@ tr:hover td{background:rgba(59,130,246,.04)}
       </div>
       <div class="login-brand">
         <h1>C.E.S.T.I.S</h1>
-        <p>Payroll Management System</p>
+        <p>Payroll Dashboard</p>
       </div>
       <div id="loginCloudBanner" class="login-cloud-banner" style="display:none">
         <span class="banner-icon" id="loginBannerIcon"></span>
@@ -799,7 +875,7 @@ tr:hover td{background:rgba(59,130,246,.04)}
     <div class="sidebar-top-row">
       <div class="sidebar-brand">
         <h1>C.E.S.T.I.S</h1>
-        <p>Payroll System</p>
+        <p>Payroll Dashboard</p>
       </div>
       <!-- Logged-in user badge -->
       <div class="sidebar-user" id="sidebarUser" style="display:none">
@@ -808,7 +884,7 @@ tr:hover td{background:rgba(59,130,246,.04)}
           <div class="user-name" id="sidebarUserName">Admin</div>
           <div class="user-role" id="sidebarUserRole">admin</div>
         </div>
-        <button class="logout-btn" onclick="handleLogout()" title="Sign Out">🚪</button>
+        <button class="logout-btn" onclick="handleLogout()" title="Sign Out" aria-label="Sign out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
       </div>
       <div class="sidebar-top-right">
         <!-- Saved / waiting / offline: cestis-sync-chip.js -->
@@ -865,17 +941,17 @@ tr:hover td{background:rgba(59,130,246,.04)}
       </div>
     </div>
     <!-- Navigation row -->
-    <nav class="sidebar-nav">
-      <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon">📊</span><span class="nav-text">Dashboard</span></div>
-      <div class="nav-item" onclick="showPage('employees')"><span class="icon">👥</span><span class="nav-text">Employees</span></div>
-      <div class="nav-item" onclick="showPage('payroll')"><span class="icon">💰</span><span class="nav-text">Run Payroll</span></div>
-      <div class="nav-item" onclick="showPage('payslips')"><span class="icon">🧾</span><span class="nav-text">Payslips</span></div>
-      <div class="nav-item" onclick="showPage('salaryrecords')"><span class="icon">📆</span><span class="nav-text">Salary Records</span></div>
-      <div class="nav-item" onclick="showPage('deductions')"><span class="icon">📋</span><span class="nav-text">Tax Summary</span></div>
-      <div class="nav-item" onclick="showPage('so1')"><span class="icon">📄</span><span class="nav-text">SO1 Schedule A</span></div>
-      <div class="nav-item" onclick="showPage('permissions')"><span class="icon">🔑</span><span class="nav-text">Permissions</span><span class="notif-badge" id="permNotifBadge" style="display:none">0</span></div>
-      <div class="nav-item settings-btn" onclick="showPage('settings')"><span class="icon">⚙️</span><span class="nav-text">Settings</span></div>
-      <div class="nav-item" id="navUserMgmt" onclick="showPage('usermanagement')" style="display:none"><span class="icon">🛡️</span><span class="nav-text">User Management</span></div>
+    <nav class="sidebar-nav" aria-label="Payroll sections">
+      <div class="nav-item active" onclick="showPage('dashboard')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span><span class="nav-text">Dashboard</span></div>
+      <div class="nav-item" onclick="showPage('employees')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><span class="nav-text">Employees</span></div>
+      <div class="nav-item" onclick="showPage('payroll')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg></span><span class="nav-text">Run Payroll</span></div>
+      <div class="nav-item" onclick="showPage('payslips')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span><span class="nav-text">Payslips</span></div>
+      <div class="nav-item" onclick="showPage('salaryrecords')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span class="nav-text">Salary Records</span></div>
+      <div class="nav-item" onclick="showPage('deductions')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span><span class="nav-text">Tax Summary</span></div>
+      <div class="nav-item" onclick="showPage('so1')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6a1 1 0 0 1 1 1v2H8V3a1 1 0 0 1 1-1z"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></svg></span><span class="nav-text">SO1 Schedule A</span></div>
+      <div class="nav-item" onclick="showPage('permissions')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2"/><path d="m17 6 3 3"/><path d="m14 9 2 2"/></svg></span><span class="nav-text">Permissions</span><span class="notif-badge" id="permNotifBadge" style="display:none">0</span></div>
+      <div class="nav-item settings-btn" onclick="showPage('settings')"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="18" r="2" fill="var(--surface)"/></svg></span><span class="nav-text">Settings</span></div>
+      <div class="nav-item" id="navUserMgmt" onclick="showPage('usermanagement')" style="display:none"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span><span class="nav-text">User Management</span></div>
     </nav>
   </aside>
 
@@ -884,22 +960,39 @@ tr:hover td{background:rgba(59,130,246,.04)}
 
     <!-- ===== DASHBOARD ===== -->
     <div id="page-dashboard" class="page active">
-      <div class="page-header">
-        <div><h2>Payroll Dashboard</h2><div class="subtitle">C.E.S.T.I.S — Overview</div></div>
-        <div class="btn-group">
-          <button class="btn btn-ghost" id="globalRefreshBtn" onclick="refreshAllData()" title="Refresh &amp; sync all data">🔄 Refresh</button>
-          <button class="btn btn-ghost" onclick="exportAllData()">📥 Export Data</button>
-          <button class="btn btn-primary" onclick="showPage('payroll')">▶ Run Payroll</button>
+      <div class="page-header pd-header">
+        <div><h2>Payroll Dashboard</h2><div class="subtitle" id="dashSubtitle">C.E.S.T.I.S — Overview</div></div>
+        <div class="pd-actions">
+          <div class="pd-fy" role="group" aria-label="Financial year">
+            <button class="pd-fy-btn" onclick="changeDashFY(-1)" aria-label="Previous financial year" title="Previous financial year">‹</button>
+            <span class="pd-fy-label" id="dashFYLabel">FY</span>
+            <button class="pd-fy-btn" onclick="changeDashFY(1)" aria-label="Next financial year" title="Next financial year">›</button>
+          </div>
+          <button class="btn btn-ghost" id="globalRefreshBtn" onclick="refreshAllData()" title="Refresh &amp; sync all data">Refresh</button>
+          <button class="btn btn-ghost" onclick="exportAllData()">Export</button>
+          <button class="btn btn-primary" onclick="showPage('payroll')">Run Payroll</button>
         </div>
       </div>
-      <div class="stats-row" id="dashStats"></div>
-      <div class="panel">
-        <div class="panel-head"><h3>Recent Payroll History</h3></div>
-        <div class="panel-body"><div class="table-wrap" id="dashHistory"></div></div>
+      <div class="pd-kpis" id="dashStats"></div>
+      <div class="pd-grid">
+        <div class="panel pd-chart-panel">
+          <div class="panel-head"><div><h3 id="dashChartTitle">Gross payroll by month</h3><div class="pd-panel-sub">Jamaican dollars · hover a month for its figures</div></div></div>
+          <div class="panel-body"><div id="dashChart" class="pd-chart"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Statutory deductions</h3><div class="pd-panel-sub" id="dashStatSub">Financial year to date</div></div><button class="btn btn-ghost btn-sm" onclick="showPage('deductions')">Tax summary</button></div>
+          <div class="panel-body"><div id="dashStatutory"></div></div>
+        </div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h3>Employee Summary</h3></div>
-        <div class="panel-body"><div class="table-wrap" id="dashEmployees"></div></div>
+        <div class="panel-head"><div><h3>Payroll runs</h3><div class="pd-panel-sub" id="dashHistorySub"></div></div><button class="btn btn-ghost btn-sm" onclick="showPage('salaryrecords')">Salary records</button></div>
+        <div class="panel-body pd-flush"><div class="table-wrap" id="dashHistory"></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div><h3>Staff on payroll</h3><div class="pd-panel-sub" id="dashEmployeesSub"></div></div>
+          <div class="pd-search"><input type="search" id="dashEmpSearch" placeholder="Search staff or post" aria-label="Search staff" oninput="renderDashEmployees()"></div>
+        </div>
+        <div class="panel-body pd-flush"><div class="table-wrap" id="dashEmployees"></div></div>
       </div>
     </div>
 
@@ -1092,7 +1185,7 @@ tr:hover td{background:rgba(59,130,246,.04)}
           <div class="btn-group">
             <button class="btn btn-primary" onclick="loadPresetData()">📦 Load Preset Employee Data</button>
             <button class="btn btn-ghost" onclick="exportAllData()">📥 Export JSON Backup</button>
-            <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()">📤 Import JSON Backup</button>
+            <button class="btn btn-ghost" onclick="document.getElementById('importFile').click()">📤 Import JSON Backup or Payroll History</button>
             <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
           </div>
         </div>
@@ -1954,42 +2047,147 @@ function refreshAllData(){
 }
 
 // ==================== DASHBOARD ====================
+// One financial year at a time (April to March), read from the same monthly
+// figures Salary Records shows, so the two pages cannot disagree.
+let dashFY=null;
+function dashDefaultFY(){
+  let latest=null;
+  (DATA.payrollRuns||[]).forEach(r=>{const d=parseLocalDate(r&&r.date);if(!isNaN(d)&&(!latest||d>latest))latest=d;});
+  const d=latest||new Date();
+  return d.getMonth()>=3?d.getFullYear():d.getFullYear()-1;
+}
+function changeDashFY(delta){dashFY=(dashFY==null?dashDefaultFY():dashFY)+delta;renderDashboard();}
+function fmtShort(n){
+  n=Number(n)||0;const a=Math.abs(n);
+  if(a>=1e6)return '$'+(n/1e6).toFixed(2).replace(/\.?0+$/,'')+'M';
+  if(a>=1e3)return '$'+Math.round(n/1e3)+'K';
+  return '$'+Math.round(n);
+}
+function dashInitials(name){
+  const p=String(name||'').trim().split(/\s+/).filter(Boolean);
+  return ((p[0]||'?').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase();
+}
+const DASH_FIELDS=['gross','netPay','nisEmp','nisEr','edTaxEmp','edTaxEr','nhtEmp','nhtEr','heartEr','incomeTax','totalEmpDeductions','totalErContributions'];
+function dashFigures(fy){
+  const fyData=getFYMonthlyData(fy);
+  const blank=()=>{const o={staff:0};DASH_FIELDS.forEach(k=>o[k]=0);return o;};
+  const months=Array.from({length:12},blank),total=blank(),perEmp={};
+  Object.keys(fyData).forEach(name=>{
+    const pe=perEmp[name]={gross:0,netPay:0,months:0,last:-1};
+    fyData[name].forEach((m,i)=>{
+      if(!m||!(Number(m.gross)||Number(m.netPay)))return;
+      months[i].staff++;
+      DASH_FIELDS.forEach(k=>{const v=Number(m[k])||0;months[i][k]+=v;total[k]+=v;});
+      pe.gross+=Number(m.gross)||0;pe.netPay+=Number(m.netPay)||0;pe.months++;pe.last=i;
+    });
+  });
+  const paidMonths=months.map((m,i)=>m.staff?i:-1).filter(i=>i>=0);
+  return {months,total,perEmp,paidMonths};
+}
+let _dashFig=null;
 function renderDashboard(){
-  const emps=DATA.employees;
-  const runs=DATA.payrollRuns;
-  const ftCount=emps.filter(e=>e.type==='FT').length;
-  const ptCount=emps.filter(e=>e.type==='PT').length;
-  const lastRun=runs.length>0?runs[runs.length-1]:null;
-  const totalGross=lastRun?(lastRun.results||[]).reduce((s,r)=>s+r.gross,0):0;
-  const totalNet=lastRun?(lastRun.results||[]).reduce((s,r)=>s+r.netPay,0):0;
+  if(dashFY==null)dashFY=dashDefaultFY();
+  const fy=dashFY,fig=_dashFig=dashFigures(fy),t=fig.total;
+  const emps=DATA.employees||[];
+  const ftCount=emps.filter(e=>e.type==='FT').length,ptCount=emps.length-ftCount;
+  const monthLabel=i=>FY_MONTH_NAMES[i]+' '+(i<9?fy:fy+1);
+  const fyText='FY '+fy+'/'+String(fy+1).slice(2);
+  const lastIdx=fig.paidMonths.length?fig.paidMonths[fig.paidMonths.length-1]:-1;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  set('dashFYLabel',fyText);
+  set('dashSubtitle','C.E.S.T.I.S — '+fyText+' · April '+fy+' to March '+(fy+1));
+  set('dashChartTitle','Gross payroll by month — '+fyText);
 
-  document.getElementById('dashStats').innerHTML=`
-    <div class="stat-card blue"><div class="label">Total Employees</div><div class="value">${emps.length}</div><div class="sub">${ftCount} Full-Time · ${ptCount} Part-Time</div></div>
-    <div class="stat-card gold"><div class="label">Last Gross Payroll</div><div class="value mono">${fmt(totalGross)}</div><div class="sub">${lastRun?fmtDate(lastRun.date):'No runs yet'}</div></div>
-    <div class="stat-card green"><div class="label">Last Net Payroll</div><div class="value mono">${fmt(totalNet)}</div><div class="sub">After all deductions</div></div>
-    <div class="stat-card red"><div class="label">Payroll Runs</div><div class="value">${runs.length}</div><div class="sub">Total processed cycles</div></div>
-  `;
+  const paidNote=fig.paidMonths.length?fig.paidMonths.length+' month'+(fig.paidMonths.length===1?'':'s')+' processed · last '+monthLabel(lastIdx):'No payroll recorded in this year';
+  const kpi=(cls,label,value,sub)=>`<div class="stat-card pd-kpi ${cls}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
+  document.getElementById('dashStats').innerHTML=
+    kpi('green','Net pay to staff',fmt(t.netPay),paidNote)+
+    kpi('gold','Gross payroll',fmt(t.gross),'Before statutory deductions')+
+    kpi('red','Withheld from staff',fmt(t.totalEmpDeductions),t.gross?(t.totalEmpDeductions/t.gross*100).toFixed(1)+'% of gross · NIS, NHT, Ed. Tax, PAYE':'NIS, NHT, Ed. Tax, PAYE')+
+    kpi('blue','Employer contributions',fmt(t.totalErContributions),'NIS, NHT, Ed. Tax, HEART/NSTA')+
+    kpi('blue','Staff on payroll',String(emps.length),ftCount+' full-time · '+ptCount+' part-time');
 
-  let histHtml='<table><thead><tr><th>Pay Date</th><th class="text-right">Gross</th><th class="text-right">Net</th><th class="text-right">Emp Deductions</th><th class="text-right">Er Contributions</th><th>Employees</th></tr></thead><tbody>';
-  if(runs.length===0)histHtml+='<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:2rem">No payroll runs yet</td></tr>';
-  else runs.slice().reverse().forEach(r=>{
-    const res=r.results||[];
-    const g=res.reduce((s,x)=>s+x.gross,0);
-    const n=res.reduce((s,x)=>s+x.netPay,0);
-    const ed=res.reduce((s,x)=>s+x.totalEmpDeductions,0);
-    const er=res.reduce((s,x)=>s+x.totalErContributions,0);
-    histHtml+=`<tr><td>${fmtDate(r.date)}</td><td class="mono text-right">${fmt(g)}</td><td class="mono text-right">${fmt(n)}</td><td class="mono text-right">${fmt(ed)}</td><td class="mono text-right">${fmt(er)}</td><td>${res.length}</td></tr>`;
+  renderDashChart(fig,fy);
+
+  // Statutory deductions: what was withheld and what the Centre adds.
+  const rows=[['NIS',t.nisEmp,t.nisEr],['NHT',t.nhtEmp,t.nhtEr],['Education Tax',t.edTaxEmp,t.edTaxEr],['Income Tax (PAYE)',t.incomeTax,null],['HEART/NSTA',null,t.heartEr]];
+  const cell=v=>v==null?'<td class="mono text-right pd-nil">—</td>':`<td class="mono text-right">${fmt(v)}</td>`;
+  let st='<table class="pd-table pd-compact"><thead><tr><th>Contribution</th><th class="text-right">Staff</th><th class="text-right">Employer</th></tr></thead><tbody>';
+  rows.forEach(r=>{st+=`<tr><td>${r[0]}</td>${cell(r[1])}${cell(r[2])}</tr>`;});
+  st+=`</tbody><tfoot><tr><td>Total</td><td class="mono text-right">${fmt(t.totalEmpDeductions)}</td><td class="mono text-right">${fmt(t.totalErContributions)}</td></tr><tr class="pd-due"><td>Due to TAJ and HEART</td><td class="mono text-right" colspan="2">${fmt(t.totalEmpDeductions+t.totalErContributions)}</td></tr></tfoot></table>`;
+  document.getElementById('dashStatutory').innerHTML=st;
+  set('dashStatSub',fyText+' to date');
+
+  // Payroll runs, newest first.
+  let h='<table class="pd-table"><thead><tr><th>Pay period</th><th class="text-right">Staff paid</th><th class="text-right">Gross</th><th class="text-right">Withheld</th><th class="text-right">Employer</th><th class="text-right">Net pay</th><th>Status</th></tr></thead><tbody>';
+  if(!fig.paidMonths.length)h+=`<tr><td colspan="7" class="pd-empty"><strong>No payroll recorded for ${fyText}</strong><span>Run a payroll, or import a payroll file from Settings.</span></td></tr>`;
+  else fig.paidMonths.slice().reverse().forEach(i=>{
+    const m=fig.months[i];
+    const noDed=m.totalEmpDeductions===0;
+    h+=`<tr><td><span class="pd-period">${monthLabel(i)}</span></td><td class="mono text-right">${m.staff}</td><td class="mono text-right">${fmt(m.gross)}</td><td class="mono text-right">${fmt(m.totalEmpDeductions)}</td><td class="mono text-right">${fmt(m.totalErContributions)}</td><td class="mono text-right pd-strong">${fmt(m.netPay)}</td><td><span class="pd-chip ${noDed?'pd-chip-warn':'pd-chip-ok'}">${noDed?'No deductions':'Processed'}</span></td></tr>`;
   });
-  histHtml+='</tbody></table>';
-  document.getElementById('dashHistory').innerHTML=histHtml;
+  if(fig.paidMonths.length)h+=`</tbody><tfoot><tr><td>${fyText} total</td><td></td><td class="mono text-right">${fmt(t.gross)}</td><td class="mono text-right">${fmt(t.totalEmpDeductions)}</td><td class="mono text-right">${fmt(t.totalErContributions)}</td><td class="mono text-right">${fmt(t.netPay)}</td><td></td></tr></tfoot></table>`;
+  else h+='</tbody></table>';
+  document.getElementById('dashHistory').innerHTML=h;
+  set('dashHistorySub',fig.paidMonths.length?fig.paidMonths.length+' of 12 months processed':'Nothing processed yet');
 
-  let empHtml='<table><thead><tr><th>#</th><th>Name</th><th>Designation</th><th>Type</th><th>TRN</th><th>NIS</th></tr></thead><tbody>';
-  emps.forEach((e,i)=>{
-    empHtml+=`<tr><td>${i+1}</td><td>${e.name}</td><td>${e.designation}</td><td><span class="tag ${e.type==='FT'?'tag-ft':'tag-pt'}">${e.type}</span></td><td class="mono">${e.trn||'—'}</td><td class="mono">${e.nis||'—'}</td></tr>`;
+  renderDashEmployees();
+}
+function renderDashEmployees(){
+  const fy=dashFY==null?dashDefaultFY():dashFY,fig=_dashFig||dashFigures(fy);
+  const emps=DATA.employees||[];
+  const box=document.getElementById('dashEmployees');if(!box)return;
+  const qEl=document.getElementById('dashEmpSearch'),q=(qEl&&qEl.value||'').trim().toLowerCase();
+  const list=emps.filter(e=>!q||(String(e.name||'')+' '+String(e.designation||'')).toLowerCase().indexOf(q)!==-1);
+  const fyText='FY '+fy+'/'+String(fy+1).slice(2);
+  let h=`<table class="pd-table"><thead><tr><th>Staff member</th><th>Type</th><th class="text-right">Monthly gross</th><th class="text-right">Months paid</th><th class="text-right">Net paid ${fyText}</th><th>Last paid</th></tr></thead><tbody>`;
+  list.forEach(e=>{
+    const pe=fig.perEmp[e.name]||{netPay:0,months:0,last:-1};
+    const last=pe.last>=0?FY_MONTH_NAMES[pe.last]+' '+(pe.last<9?fy:fy+1):'—';
+    h+=`<tr><td><div class="pd-person"><span class="pd-avatar" aria-hidden="true">${escapeHtml(dashInitials(e.name))}</span><div><div class="pd-name">${escapeHtml(e.name)}</div><div class="pd-role">${escapeHtml(e.designation)||'—'}</div></div></div></td><td><span class="tag ${e.type==='FT'?'tag-ft':'tag-pt'}">${e.type==='FT'?'Full-time':'Part-time'}</span></td><td class="mono text-right">${Number(e.salary)?fmt(e.salary):'—'}</td><td class="mono text-right">${pe.months||'—'}</td><td class="mono text-right pd-strong">${pe.months?fmt(pe.netPay):'—'}</td><td>${last}</td></tr>`;
   });
-  if(emps.length===0)empHtml+='<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:2rem">No employees. Add some from Settings → Load Preset Data</td></tr>';
-  empHtml+='</tbody></table>';
-  document.getElementById('dashEmployees').innerHTML=empHtml;
+  if(!emps.length)h+='<tr><td colspan="6" class="pd-empty"><strong>No staff yet</strong><span>Add staff from the Employees tab, or import a payroll file from Settings.</span></td></tr>';
+  else if(!list.length)h+='<tr><td colspan="6" class="pd-empty"><strong>No staff match that search</strong><span>Try a name or a post.</span></td></tr>';
+  h+='</tbody></table>';
+  box.innerHTML=h;
+  const sub=document.getElementById('dashEmployeesSub');
+  if(sub)sub.textContent=emps.length+' staff member'+(emps.length===1?'':'s')+(q?' · '+list.length+' shown':'');
+}
+// Twelve bars, April to March. One measure, one axis; each month's other
+// figures are in its tooltip and in the Payroll runs table below.
+function renderDashChart(fig,fy){
+  const box=document.getElementById('dashChart');if(!box)return;
+  const W=720,H=250,L=52,R=10,T=14,B=30,pw=W-L-R,ph=H-T-B;
+  const max=Math.max.apply(null,fig.months.map(m=>m.gross));
+  if(!(max>0)){box.innerHTML='<div class="pd-empty pd-empty-chart"><strong>No payroll recorded in this year</strong><span>Months appear here as payroll is processed.</span></div>';return;}
+  const mag=Math.pow(10,Math.floor(Math.log10(max))),step=[1,2,2.5,5,10].map(k=>k*mag/2).find(k=>max/k<=4)||mag;
+  const top=Math.ceil(max/step)*step,y=v=>T+ph-(v/top)*ph;
+  let g='';
+  for(let v=0;v<=top+1e-6;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" class="pd-grid-line${v===0?' pd-base':''}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" class="pd-axis">${fmtShort(v)}</text>`;
+  const slot=pw/12,bw=Math.min(34,slot-10);
+  fig.months.forEach((m,i)=>{
+    const x=L+slot*i+(slot-bw)/2,cx=L+slot*i+slot/2;
+    if(m.gross>0){
+      const yy=y(m.gross),hh=T+ph-yy,r=Math.min(4,hh);
+      g+=`<path class="pd-bar" d="M${x},${T+ph}V${yy+r}q0,${-r} ${r},${-r}h${bw-2*r}q${r},0 ${r},${r}V${T+ph}z"/>`;
+    }
+    g+=`<text x="${cx}" y="${H-10}" text-anchor="middle" class="pd-axis${m.gross>0?'':' pd-axis-off'}">${FY_MONTH_NAMES[i]}</text>`;
+    g+=`<rect class="pd-hit" x="${L+slot*i}" y="${T}" width="${slot}" height="${ph+B}" data-i="${i}" tabindex="0" role="img" aria-label="${FY_MONTH_NAMES[i]} ${i<9?fy:fy+1}: ${m.gross>0?'gross '+fmt(m.gross)+', net '+fmt(m.netPay):'no payroll'}"/>`;
+  });
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Gross payroll by month">${g}</svg><div class="pd-tip" id="dashTip" hidden></div>`;
+  const tip=document.getElementById('dashTip');
+  const show=el=>{
+    const i=+el.getAttribute('data-i'),m=fig.months[i];
+    tip.innerHTML=`<div class="pd-tip-h">${FY_MONTH_NAMES[i]} ${i<9?fy:fy+1}</div>`+(m.gross>0?
+      `<div><span>Gross</span><b>${fmt(m.gross)}</b></div><div><span>Withheld</span><b>${fmt(m.totalEmpDeductions)}</b></div><div><span>Net pay</span><b>${fmt(m.netPay)}</b></div><div><span>Staff paid</span><b>${m.staff}</b></div>`:'<div><span>No payroll processed</span></div>');
+    tip.hidden=false;
+    const left=((L+slot*i+slot/2)/W)*box.clientWidth,tw=tip.offsetWidth;
+    tip.style.left=Math.max(4,Math.min(box.clientWidth-tw-4,left-tw/2))+'px';
+  };
+  box.querySelectorAll('.pd-hit').forEach(el=>{
+    el.addEventListener('mouseenter',()=>show(el));el.addEventListener('focus',()=>show(el));
+    el.addEventListener('mouseleave',()=>{tip.hidden=true;});el.addEventListener('blur',()=>{tip.hidden=true;});
+  });
 }
 
 // ==================== EMPLOYEES ====================
@@ -3653,6 +3851,17 @@ function importData(evt){
       }else{
         incomingData=parsed;
       }
+      // A payroll history file (it says so itself: seed.replaceMonths) carries
+      // whole months. Those months are replaced, not folded name by name:
+      // the same cheque entered here under another spelling of the name
+      // would otherwise be counted beside the file's entry.
+      var replacing=!!(parsed.seed&&parsed.seed.replaceMonths&&incomingData&&Array.isArray(incomingData.payrollRuns));
+      if(replacing){
+        var seedMonths=_psSeedMonths(incomingData);
+        if(!confirm('This file holds the payroll for '+seedMonths.join(', ')+'.\n\nIt will replace whatever is recorded here for those months. Other months and your staff details are kept. A backup of the current records is downloaded first.\n\nContinue?'))return;
+        try{exportAllData();}catch(be){if(!confirm('The backup could not be downloaded ('+be.message+'). Continue anyway?'))return;}
+        _psReplaceMonths(incomingData);
+      }
       var summary=_mergeDataIntoLocal(incomingData);
       if(incomingUsers){
         var localUsers=loadUsers();
@@ -3683,6 +3892,43 @@ function importData(evt){
   };
   reader.readAsText(file);
   evt.target.value='';
+}
+
+// The months a payroll history file covers, as "Apr 2026".
+function _psSeedMonths(incoming){
+  var seen={},out=[];
+  (incoming.payrollRuns||[]).forEach(function(r){
+    var ym=String(r&&r.date||'').slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(ym)||seen[ym])return;
+    seen[ym]=1;out.push(MONTH_NAMES[parseInt(ym.slice(5),10)-1]+' '+ym.slice(0,4));
+  });
+  return out;
+}
+// Clear the way for a payroll history file: in each month it covers, drop
+// the local entries it does not carry (written down as deletions, so no
+// other computer brings them back) and date its own entries now, so they
+// stand over what was here.
+function _psReplaceMonths(incoming){
+  var now=Date.now(),tomb=new Date(now-1).toISOString(),stamp=new Date(now).toISOString();
+  if(!DATA.deleted||typeof DATA.deleted!=='object')DATA.deleted={};
+  (incoming.payrollRuns||[]).forEach(function(ir){
+    if(!ir||!ir.date)return;
+    var ym=String(ir.date).slice(0,7),keep={};
+    (ir.results||[]).forEach(function(res){if(res&&res.empName){keep[_psKeyRes(ir,res)]=1;res.updatedAt=stamp;}});
+    ir.updatedAt=stamp;
+    delete DATA.deleted[_psKeyRun(ir)];
+    Object.keys(keep).forEach(function(k){delete DATA.deleted[k];});
+    DATA.payrollRuns=(DATA.payrollRuns||[]).filter(function(lr){
+      if(!lr||String(lr.date||'').slice(0,7)!==ym)return true;
+      if(lr.date!==ir.date){DATA.deleted[_psKeyRun(lr)]=tomb;return false;}
+      lr.results=(lr.results||[]).filter(function(res){
+        if(res&&res.empName&&keep[_psKeyRes(lr,res)])return true;
+        if(res&&res.empName)DATA.deleted[_psKeyRes(lr,res)]=tomb;
+        return false;
+      });
+      return true;
+    });
+  });
 }
 
 // ============================================
@@ -5453,6 +5699,28 @@ function completeLogin(user){
 }
 
 // Check Auth & Session Management (CESTIS-MAIN-DASHBOARD pattern)
+// The dashboard's signed-in Administrator, taken as this page's user. Only a
+// live Administrator session counts (CESTISCore.sessionAccess: the same check
+// School Fee opens by); Admin Staff, instructors and trainees still meet the
+// sign-in page, and so does anyone once the dashboard is signed out.
+function pyAdoptDashboardAdmin(){
+  var SA=window.CESTISCore&&CESTISCore.sessionAccess;
+  if(!SA||!SA.guard)return;
+  SA.guard({allowed:['admin']},function(viewer){
+    if(!viewer||!viewer.ok||!viewer.account)return;
+    if(sessionStorage.getItem('isLoggedIn')==='true')return;
+    var acct=viewer.account;
+    completeLogin({
+      id:'lms_'+(acct.id||acct.username),
+      username:acct.username||acct.email||'administrator',
+      displayName:acct.name||acct.displayName||acct.username||'Administrator',
+      email:acct.email||'',
+      role:'Administrator',isAdmin:true,lmsAccount:true,
+      twoFactorEnabled:false,twoFactorSecret:null,backupCodes:[]
+    });
+  });
+}
+
 function checkAuth(){
   var isLoggedIn=sessionStorage.getItem('isLoggedIn')==='true';
   var loginPage=document.getElementById('loginPage');
@@ -6914,6 +7182,10 @@ document.addEventListener('DOMContentLoaded',function(){
     }else{
       // On login screen: auto-sync credentials and data from cloud if token is available
       autoSyncCredentialsOnLoad();
+      // One sign-in for the office: an Administrator already signed in to the
+      // dashboard (this page inside it, or the dashboard open on this
+      // computer) is not asked to sign in a second time.
+      pyAdoptDashboardAdmin();
     }
 
     initializeCloudSync();
